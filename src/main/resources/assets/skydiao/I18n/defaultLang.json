@@ -1083,6 +1083,14 @@
         "both": "ESP和文字都显示"
       }
     },
+    "dungeonchestprofit": {
+      "configname": "§e地牢奖励箱利润",
+      "description": "§e打开地牢奖励箱或 Kuudra 箱子时, 在界面右上角显示扣除开箱成本后的预计利润"
+    },
+    "dungeoncroesushelper": {
+      "configname": "§eCroesus 宝箱助手",
+      "description": "§eCroesus 场次列表: 深青=已开, 深紫=未开, 绿色=用过Kismet Feather, 红色=用过Dungeon Key(已无剩余箱子); 点开场次后高亮利润最高的宝箱(绿色), 地牢次优宝箱超过2把钥匙价值时标黄"
+    },
     "dungeonleapmenu": {
       "configname": "§eSpirit Leap 菜单",
       "description": "§e把地牢里的 Spirit Leap 箱子界面替换成玩家头像菜单"

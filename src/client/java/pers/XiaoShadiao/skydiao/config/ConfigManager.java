@@ -219,6 +219,8 @@ public class ConfigManager {
     public static final SelectConfigOption dungeonSecretWaypoint = new SelectConfigOption("dungeonsecretwaypoint", 3,
             List.of("config.dungeonsecretwaypoint.options.off", "config.dungeonsecretwaypoint.options.text",
                     "config.dungeonsecretwaypoint.options.esp", "config.dungeonsecretwaypoint.options.both"));
+    public static final BooleanConfigOption dungeonChestProfit = new BooleanConfigOption("dungeonchestprofit", true);
+    public static final BooleanConfigOption dungeonCroesusHelper = new BooleanConfigOption("dungeoncroesushelper", true);
     public static final BooleanConfigOption dungeonDoorESP = new BooleanConfigOption("dungeondooresp", true);
     public static final BooleanConfigOption dungeonLeapMenu = new BooleanConfigOption("dungeonleapmenu", true);
     public static final IntConfigOption dungeonLeapMenuButtonSize = new IntConfigOption("dungeonleapmenubuttonsize", 50);
@@ -518,7 +520,7 @@ public class ConfigManager {
                     f7SimonSaysSolver, f7SimonSaysSolverBlockWrongClicks, dungeonReviveItemCDRender,
                     dungeonMapHudRender, dungeonMapHudBackgroundAlpha, dungeonMapHudShowName, dungeonMapXray,
                     dungeonTipIfCleared, dungeonTipIfAllSecretFound, dungeonScoreHud, dungeonCryptsHud,
-                    dungeonDeathsHud, dungeonSecretsHud, dungeonSecretWaypoint, dungeonDoorESP, dungeonLeapMenu, dungeonLeapMenuButtonSize, dungeonLeapSlotPriority,
+                    dungeonDeathsHud, dungeonSecretsHud, dungeonSecretWaypoint, dungeonChestProfit, dungeonCroesusHelper, dungeonDoorESP, dungeonLeapMenu, dungeonLeapMenuButtonSize, dungeonLeapSlotPriority,
                     f7DrawWitherDragonESP, f7WitherDragonSpawnWaypoint, f7MaxorCrystalESP, f7DrawStormFireballTarget, f7DrawWitherDragonLightning, f7AutoSwapEnderDragonInWitherKing,
 
                     dungeonf7msgbotsimonsaysstart, dungeonf7msgbotsimonsays1, dungeonf7msgbotsimonsays2, dungeonf7msgbotsimonsays3,

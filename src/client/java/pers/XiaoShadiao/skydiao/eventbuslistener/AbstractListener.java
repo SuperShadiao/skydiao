@@ -63,6 +63,8 @@ public abstract class  AbstractListener extends Thread {
     public static final DungeonMiscMessageListener dungeonMiscMessageListener = new DungeonMiscMessageListener();
     public static final DungeonMapScanListener dungeonMapScanListener = new DungeonMapScanListener();
     public static final DungeonSecretWaypointListener dungeonSecretWaypointListener = new DungeonSecretWaypointListener();
+    public static final DungeonChestProfitListener dungeonChestProfitListener = new DungeonChestProfitListener();
+    public static final CroesusHelperListener croesusHelperListener = new CroesusHelperListener();
     public static final DungeonPuzzleSolverListener dungeonPuzzleSolverListener = new DungeonPuzzleSolverListener();
     public static final DungeonScoreListener dungeonScoreListener = new DungeonScoreListener();
     public static final DungeonDoorESPListener dungeonDoorESPListener = new DungeonDoorESPListener();

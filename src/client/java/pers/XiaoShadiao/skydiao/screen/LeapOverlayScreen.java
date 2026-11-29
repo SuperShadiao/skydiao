@@ -405,7 +405,7 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
             MC.gameMode.handleContainerInput(entry.syncId, entry.slotId, 0, ContainerInput.PICKUP, MC.player);
         }
         AbstractListener.dungeonMiscMessageListener.sendPrefixedMessage(ConfigManager.dungeonLeapMsg.getValue().replace("[player]", entry.name));
-        onClose();
+        AbstractListener.delayTickExecutor.delayExec(this::onClose, 1);
     }
 
     /** 地图标记是否就是这名队友。 */

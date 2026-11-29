@@ -36,6 +36,8 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
     private String videoURL = null;
     private String videoMD5 = null;
 
+    private boolean fileExist = false;
+
     @Override
     public String getListenerName() {
         return "XiaoShadiaoIslandCosmetic";
@@ -69,12 +71,17 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
         if(currentVideo != null) currentVideo.close();
         failed = false;
         getVideoURL();
+        checkFileExist();
     }
 
     private void onClientTick(Minecraft mc) {
         if (disabled()) return;
 
         currentVideo.keepPlaySound();
+    }
+
+    private ToolList.ThreadedTask<Boolean> checkFileExist() {
+        return ToolList.addThreadedTask(() -> fileExist = videoFile != null && videoURL != null && ToolList.getInstance().verifyFileWithMD5(videoFile, videoMD5));
     }
 
     private void onCollectSubmits(LevelRenderContext context) {
@@ -114,9 +121,15 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
         if(videoURL == null || videoMD5 == null) return true;
         if(mc.level == null) return true;
         if(failed) return true;
-        if((downloadThread == null || downloadThread.future.isDone()) && (currentVideo == null || !currentVideo.isReady()) && !ToolList.getInstance().verifyFileWithMD5(videoFile, videoMD5)) {
+
+        if(!(
+                mc.level.getBlockState(new BlockPos(-18, 118, -6)).is(Blocks.GLOWSTONE) &&
+                        mc.level.getBlockState(new BlockPos(-18, 118, -23)).is(Blocks.GLOWSTONE)
+        )) return true;
+
+        if((downloadThread == null || downloadThread.future.isDone()) && (currentVideo == null || !currentVideo.isReady()) && !fileExist) {
             downloadThread = ToolList.addThreadedTask(() -> {
-                if(ToolList.getInstance().verifyFileWithMD5(videoFile, videoMD5)) return;
+                if(fileExist) return;
                 try {
                     File tempFile = File.createTempFile("tmpVideo", ".mp4");
                     MultiThreadDownloader.download(videoURL, tempFile, videoMD5)
@@ -124,6 +137,7 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
                     videoFolder.mkdirs();
                     videoFile.delete();
                     Files.move(tempFile.toPath(), videoFile.toPath());
+                    checkFileExist().future.get();
                     mc.execute(() -> {
                         if(currentVideo != null) {
                             currentVideo.close();
@@ -137,11 +151,6 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
             return true;
         }
         if(downloadThread != null && !downloadThread.future.isDone()) return true;
-
-        if(!(
-                mc.level.getBlockState(new BlockPos(-18, 118, -6)).is(Blocks.GLOWSTONE) &&
-                        mc.level.getBlockState(new BlockPos(-18, 118, -23)).is(Blocks.GLOWSTONE)
-        )) return true;
 
         if(currentVideo == null || currentVideo.isClosed()) {
             genVideo();
