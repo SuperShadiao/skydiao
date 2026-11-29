@@ -106,7 +106,9 @@ public class FastClearMiningStash extends AbstractListener {
                         }
                     });
                     Thread.sleep(300);
-                    if(mc.gui.screen() == containerScreen) mc.execute(() -> mc.gui.screen().onClose()); else return false;
+                    if(mc.gui.screen() == containerScreen) mc.execute(() -> {
+                        if (mc.gui.screen() == containerScreen) containerScreen.onClose();
+                    }); else return false;
                     Thread.sleep(600);
                 }
             }

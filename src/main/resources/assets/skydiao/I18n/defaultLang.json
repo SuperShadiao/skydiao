@@ -1982,6 +1982,7 @@
         "Kuudra": "创建一个Kuudra队伍",
         "Rift": "创建一个Rift队伍",
         "Ravenguard": "创建一个Ravenguard队伍",
+        "Crystal Hollows": "创建一个Crystal Hollows队伍",
         "Unknown": "队伍类型无法被解析, 可能你的Mod版本过于陈旧, 若你确认你当前是最新版本, 请反馈给小沙雕"
       },
       "subtype": {
@@ -2025,6 +2026,9 @@
         "Vampire Slayer": "表示要一起殴打吸血鬼",
         "Burger Contest": "表示需要一起做喂食汉堡的任务",
         "Snake": "表示要一起挖蛇",
+
+        "Nucleus Run": "标记该队伍为跑水晶的队伍, 也可以互相分享极品跑水晶服务器",
+        "Route Share": "标记该队伍为分享挖宝石路线的队伍, 一起患上凿玉症",
 
         "Basic (T1)": "标记该队伍为游玩Kuudra Basic Tier的队伍",
         "Hot (T2)": "标记该队伍为游玩Kuudra Hot Tier的队伍",

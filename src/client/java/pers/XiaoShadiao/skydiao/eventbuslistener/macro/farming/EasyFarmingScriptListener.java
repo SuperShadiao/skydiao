@@ -480,7 +480,10 @@ public class EasyFarmingScriptListener extends AbstractListener implements IMacr
                     }
                 }, 500)
                 .addAction(() -> {
-                    if (mc.gui.screen() != null) mc.gui.screen().onClose();
+                    Screen screen = mc.gui.screen();
+                    if (screen != null) mc.execute(() -> {
+                        if (mc.gui.screen() == screen) screen.onClose();
+                    });
                 }, 600);
     }
 

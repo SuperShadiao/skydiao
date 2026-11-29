@@ -125,7 +125,7 @@ public class AutoCombineEnchantbookListener extends AbstractListener {
                 mc.execute(() -> mc.gameMode.handleContainerInput(finalMenu.containerId, click2.index, 0, ContainerInput.QUICK_MOVE, mc.player));
                 ItemStack product;
                 while((product = menu.slots.get(13).getItem()).is(Items.BARRIER)) {
-                    if(!(mc.gui.screen() instanceof ContainerScreen)) break;
+                    if(mc.gui.screen() != screen) break;
                     if(ToolList.getInstance().deleteColorCode(product.getHoverName().getString()).equals("Error!")) {
                         blacklistEnchantments.add(readyToCombine.getKey());
                         mc.execute(screen::onClose);
@@ -139,8 +139,16 @@ public class AutoCombineEnchantbookListener extends AbstractListener {
                         Thread.sleep(400);
                         continue a;
                     }
+                    Thread.sleep(100);
+                    logger.info("Wait product slot generate");
                 }
-                // logger.info("Flag Item: " + product + ", Hover Name: " + ToolList.getInstance().deleteColorCode(product.getHoverName().getString()));
+//                logger.info("Flag Item: " + product + ", Hover Name: " + ToolList.getInstance().deleteColorCode(product.getHoverName().getString()));
+//                logger.info("EQ1 " + product.is(Items.BARRIER));
+//                logger.info("EQ2 " + (product.getItem() == Items.BARRIER));
+//                logger.info("RI " + (product.getItem()));
+//                logger.info(product.is(Items.BARRIER));
+//                logger.info("New Flag Item: " + menu.slots.get(13).getItem() + ", Hover Name: " + ToolList.getInstance().deleteColorCode(menu.slots.get(13).getItem().getHoverName().getString()));
+//                logger.info(menu.slots.get(13).getItem().is(Items.BARRIER));
 
                 tryUsePickupStash = true;
                 Thread.sleep(500);
@@ -151,7 +159,10 @@ public class AutoCombineEnchantbookListener extends AbstractListener {
             }
 
             ToolList.printChatMessage(Component.literal("§a[小沙雕] 已完成本轮附魔书合成"));
-            mc.gui.screen().onClose();
+            Screen finalScreen = screen;
+            mc.execute(() -> {
+                if (mc.gui.screen() == finalScreen) finalScreen.onClose();
+            });
             return null;
         });
     }

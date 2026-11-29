@@ -32,10 +32,33 @@ public class OpenAlAudioDevice implements AudioDevice {
     private int sampleRate;
     private int channels;
     private int framesWritten;
-    private float gainDb = -35.0F;
+    private volatile float gainDb = -35.0F;
+    private volatile float volume = 1.0F;
+    private int explicitSampleRate;
+    private int explicitChannels;
     private ByteBuffer pcm;
     private CaveReverb reverb;
     private boolean soundEffectEnabled;
+
+    public OpenAlAudioDevice() {
+    }
+
+    /**
+     * 用于非 MP3 音源(例如 MP4 音轨)的显式 PCM 格式。
+     * 该构造函数下基础增益为 0 dB, volume 作为线性音量(0~1)使用。
+     */
+    public OpenAlAudioDevice(int sampleRate, int channels) {
+        this.explicitSampleRate = sampleRate;
+        this.explicitChannels = channels;
+        this.gainDb = 0.0F;
+    }
+
+    /**
+     * 显式格式音源使用, 不需要 jlayer 的 Decoder。
+     */
+    public void open() {
+        this.open = true;
+    }
 
     @Override
     public void open(Decoder decoder) {
@@ -111,6 +134,19 @@ public class OpenAlAudioDevice implements AudioDevice {
         }
     }
 
+    /**
+     * 暂停并清空队列，保留 OpenAL 资源；下一次 write 会自动重新开始播放。
+     */
+    public void pauseAndClear() {
+        if (!inited || source == -1) {
+            return;
+        }
+        try {
+            stopAndClear();
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     public void close() {
         open = false;
@@ -137,13 +173,33 @@ public class OpenAlAudioDevice implements AudioDevice {
 
     public void setGainDb(float db) {
         gainDb = db;
+        applyGain();
+    }
+
+    /**
+     * 线性音量, 范围 0~1, 作用在基础增益之上。
+     */
+    public void setVolume(float volume) {
+        this.volume = Math.max(0.0F, Math.min(1.0F, volume));
+        applyGain();
+    }
+
+    public float getVolume() {
+        return volume;
+    }
+
+    private void applyGain() {
         if (!inited || source == -1) {
             return;
         }
         try {
-            AL10.alSourcef(source, AL10.AL_GAIN, dbToLinear(db));
+            AL10.alSourcef(source, AL10.AL_GAIN, effectiveGain());
         } catch (Throwable ignored) {
         }
+    }
+
+    private float effectiveGain() {
+        return dbToLinear(gainDb) * volume;
     }
 
     private void init() throws JavaLayerException {
@@ -166,9 +222,9 @@ public class OpenAlAudioDevice implements AudioDevice {
                 AL.createCapabilities(alcCaps);
             }
 
-            channels = decoder.getOutputChannels();
-            sampleRate = decoder.getOutputFrequency();
-            if (channels <= 0 || sampleRate <= 0) {
+            channels = decoder != null ? decoder.getOutputChannels() : explicitChannels;
+            sampleRate = decoder != null ? decoder.getOutputFrequency() : explicitSampleRate;
+            if ((channels != 1 && channels != 2) || sampleRate <= 0) {
                 throw new JavaLayerException("Cannot create AudioDevice: 解码器输出格式无效");
             }
             format = channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16;
@@ -182,7 +238,7 @@ public class OpenAlAudioDevice implements AudioDevice {
                 throw new JavaLayerException("Cannot create AudioDevice: OpenAL 资源创建失败");
             }
             AL10.alSourcei(source, AL10.AL_BUFFER, 0);
-            AL10.alSourcef(source, AL10.AL_GAIN, dbToLinear(gainDb));
+            AL10.alSourcef(source, AL10.AL_GAIN, effectiveGain());
             pcm = ByteBuffer.allocateDirect(1152 * channels * 2).order(ByteOrder.nativeOrder());
             inited = true;
         } catch (JavaLayerException e) {

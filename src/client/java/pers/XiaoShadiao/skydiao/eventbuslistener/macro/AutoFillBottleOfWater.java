@@ -129,7 +129,9 @@ public class AutoFillBottleOfWater extends AbstractListener implements IMacro {
                         Thread.sleep(260 + ToolList.getInstance().random.nextInt(100));
                     }
                 }
-                if(mc.gui.screen() == containerScreen) mc.execute(() -> mc.gui.screen().onClose()); else {
+                if(mc.gui.screen() == containerScreen) mc.execute(() -> {
+                    if (mc.gui.screen() == containerScreen) containerScreen.onClose();
+                }); else {
                     enabled = false;
                     ToolList.printChatMessage(Component.literal("§a[小沙雕] §c箱子似乎被手动关闭了..."));
                     return null;

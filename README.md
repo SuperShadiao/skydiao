@@ -20,7 +20,7 @@
 
 # 安装
 
-需要Minecraft 26.1.2的最新版Fabric加载器, 安装Fabric后将mod拖入mods文件夹食用即可.
+需要Minecraft 26.3的最新版Fabric加载器, 安装Fabric后将mod拖入mods文件夹食用即可.
 
 # 开源
 

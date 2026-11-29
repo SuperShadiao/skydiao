@@ -115,6 +115,7 @@ public class PartyFinderData implements Cloneable {
         SAFARI("Safari", Color.GREEN, 4, false, List.of(SubType.SAFARI_FULL_CLEAR, SubType.SAFARI_UNIQUE_CLEAR)),
         KUUDRA("Kuudra", new Color(255, 106, 0), 4, false, List.of(SubType.KUUDRA_BASIC, SubType.KUUDRA_HOT, SubType.KUUDRA_BURNING, SubType.KUUDRA_FIERY, SubType.KUUDRA_INFERNAL, SubType.KUUDRA_DAILY)),
         RIFT("Rift", Color.magenta, 2, true, List.of(SubType.RIFT_CARRY, SubType.RIFT_LEECH, SubType.RIFT_SLIME, SubType.RIFT_VAMPIRE_SLAYER, SubType.RIFT_BURGER_CONTEST, SubType.RIFT_SNAKE)),
+        CRYSTAL_HOLLOWS("Crystal Hollows", Color.PINK, 2, true, List.of(SubType.NUCLEUS_RUN, SubType.ROUT_SHARE)),
         RAVENGURAD("Ravenguard", Color.ORANGE, 3, false, List.of()),
         UNKNOWN("Unknown", Color.WHITE, 0, false, List.of())
         ;
@@ -186,6 +187,9 @@ public class PartyFinderData implements Cloneable {
         RIFT_VAMPIRE_SLAYER("Vampire Slayer", new Color(255, 0, 0)),
         RIFT_BURGER_CONTEST("Burger Contest", new Color(255, 255, 0)),
         RIFT_SNAKE("Snake", new Color(125, 125, 255)),
+
+        NUCLEUS_RUN("Nucleus Run", new Color(208, 0, 255)),
+        ROUT_SHARE("Route Share", new Color(200, 255, 0)),
 
         KUUDRA_BASIC("Basic (T1)", new Color(255, 0, 0)),
         KUUDRA_HOT("Hot (T2)", new Color(255, 0, 0)),

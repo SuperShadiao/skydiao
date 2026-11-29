@@ -337,15 +337,17 @@ public class DungeonMapScanListener extends AbstractListener {
 
     /**
      * 当前房间还没找完的秘密点，换算成世界坐标交给渲染层。
-     * 房间已经全清（秘密数和总数相等）时返回空表，不再显示 waypoint。
+     * 房间已经全清（秘密数和总数相等）时不再显示秘密点，但 Prince 不是秘密，仍然保留。
      */
     private List<Snapshot.SecretView> buildSecretViews(Identified room) {
-        int[] progress = bestSecret(room.match().segments());
-        if (progress != null && progress[1] > 0 && progress[0] >= progress[1]) return List.of();
         List<DungeonRoom.Secret> roomSecrets = room.match().room().secrets();
         if (roomSecrets.isEmpty()) return List.of();
+        int[] progress = bestSecret(room.match().segments());
+        boolean allFound = progress != null && progress[1] > 0 && progress[0] >= progress[1];
         List<Snapshot.SecretView> views = new ArrayList<>(roomSecrets.size());
         for (DungeonRoom.Secret secret : roomSecrets) {
+            // Prince 不是秘密，不受秘密完成状态影响
+            if (allFound && !"prince".equals(secret.category())) continue;
             BlockPos pos = room.match().secretPos(secret);
             views.add(new Snapshot.SecretView(pos.getX(), pos.getY(), pos.getZ(), secret.name(), secret.category()));
         }

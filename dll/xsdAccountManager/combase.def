@@ -1,0 +1,7 @@
+LIBRARY combase.dll
+EXPORTS
+    RoInitialize
+    RoUninitialize
+    RoGetActivationFactory
+    WindowsCreateString
+    WindowsDeleteString

@@ -590,13 +590,16 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
                 if(remainTick <= 0) continue;
                 String timerColor = remainTick <= 20 ? "§c" : remainTick <= 60 ? "§e" : "§a";
                 Component label = Component.literal(entry.getKey().colorCode + entry.getKey().englishColorName() + " " + timerColor + String.format("%.1fs", remainTick / 20f));
-                RenderUtils.renderWaypoint(context, entry.getKey().spawnCountdownPos(), label, 1.414f);
+                RenderUtils.renderWaypoint(context, entry.getKey().spawnCountdownPos(), label, 2.3f);
             }
         }
         wr2.finishDraw();
         wr1.finishDraw();
         stage4PlatformHasBlock = flag;
     }
+
+    private double greenWitherDragonTotalDeltaY = 0;
+    private boolean greenWitherDragonDivingToPlayerNotification = false;
 
     private void onClientTick(Minecraft mc) {
         if(mc.player == null || mc.level == null || /*isInMasterDungeonFloor() || */(!passWatcherFlag && !isInCorrectDungeon())) return;
@@ -749,6 +752,32 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
             }
             if(!(stage5DragonCount == 5 && (tempCount == 0))) stage5DragonCount = tempCount;
             if(getHealth() == 0 && tempCount == 0) stage5DragonCount = 0;
+
+            boolean addedY = false;
+            for (WitherDragonData dragon : witherDragons) {
+                Entity entity = mc.level.getEntity(dragon.entityId);
+                if(dragon.colorType == WitherDragonData.ColorType.GREEN && entity instanceof EnderDragon enderDragon) {
+                    double moveY = enderDragon.oldPosition().subtract(enderDragon.position()).y();
+                    if(moveY > 0) {
+                        greenWitherDragonTotalDeltaY += moveY;
+                        addedY = true;
+                    }
+                }
+            }
+            if(!addedY && greenWitherDragonTotalDeltaY > 0) {
+                if(greenWitherDragonTotalDeltaY < 0.8) {
+                    greenWitherDragonTotalDeltaY -= 0.02;
+                } else {
+                    greenWitherDragonTotalDeltaY *= 0.88;
+                }
+            }
+            if(!greenWitherDragonDivingToPlayerNotification && greenWitherDragonTotalDeltaY > 0.6) {
+                greenWitherDragonDivingToPlayerNotification = true;
+                addStarRailNotification("§a绿色凋零龙§f正在进行俯冲攻击! 将其诱引到对应出生点或许可以更快击杀...", StarRailNotification.Type.warning);
+            }
+            if(greenWitherDragonTotalDeltaY <= 0) {
+                greenWitherDragonDivingToPlayerNotification = false;
+            }
         }
 
         if(getHealth() > 0 && currentStage >= 3) {
@@ -978,7 +1007,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
             if(message.contains("TNT")) {
                 turnItToStarRailMsg = new AbstractMap.SimpleEntry<>(message, StarRailNotification.Type.warning);
                 if (CrowdinI18nManager.getCurrentLang() == CrowdinI18nManager.LangCode.chinese) {
-                    turnItToStarRailMsg = new AbstractMap.SimpleEntry<>("红色凋零龙正在准备释放超大TNT, 造成足够伤害以阻止TNT蓄力完成!", StarRailNotification.Type.warning);
+                    turnItToStarRailMsg = new AbstractMap.SimpleEntry<>("§c红色凋零龙§f正在准备释放超大TNT, 造成足够伤害以阻止TNT蓄力完成!", StarRailNotification.Type.warning);
                 }
             }
         }

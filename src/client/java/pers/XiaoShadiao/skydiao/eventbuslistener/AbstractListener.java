@@ -130,6 +130,8 @@ public abstract class  AbstractListener extends Thread {
     public static final AutoUseItemListener autoUseItemListener = new AutoUseItemListener();
     public static final AutoUseFireVeilWandListener autoUseFireVeilWandListener = new AutoUseFireVeilWandListener();
     public static final NPCTrackerListener npcTrackerListener = new NPCTrackerListener();
+    public static final F7九宫格射箭 f7九宫格射箭 = new F7九宫格射箭();
+    public static final XiaoShadiaoIslandCosmetic xiaoShadiaoIslandCosmetic = new XiaoShadiaoIslandCosmetic();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();

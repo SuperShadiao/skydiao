@@ -1,0 +1,5 @@
+LIBRARY runtimeobject.dll
+EXPORTS
+    RoInitialize
+    RoUninitialize
+    RoGetActivationFactory

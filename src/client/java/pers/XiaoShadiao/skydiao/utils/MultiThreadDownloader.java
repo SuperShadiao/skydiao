@@ -449,6 +449,7 @@ public final class MultiThreadDownloader {
                 }
                 if (code == 200) {
                     // 不支持 Range，按 Content-Length 判断大小（未知时为 -1）
+                    log.info("远程返回了 " + code + " , 使用单线程下载");
                     return new Probe(conn.getContentLengthLong(), false);
                 }
                 throw new IOException("下载探测失败: HTTP " + code + " " + conn.getResponseMessage());
