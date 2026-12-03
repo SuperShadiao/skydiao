@@ -9,6 +9,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.dungeon.RoomMatcher;
 import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Boulder（推箱子）谜题：把箱子推到指定位置，A* 算出最短推法并沿路线画线，
@@ -36,7 +38,8 @@ public final class BoulderSolver extends DungeonPuzzleSolver {
     private static final float[] ORANGE = color(DyeColor.ORANGE);
     private static final float[] RED = color(DyeColor.RED);
     private static final int[][] DIRECTIONS = {{-1, 0}, {0, -1}, {0, 1}, {1, 0}};
-    private static final int MAX_ITERATIONS = 10000;
+    /** 难棋盘可能要展开一两万次才找到解；10000 会误报“无解”。 */
+    private static final int MAX_ITERATIONS = 50000;
     /** 棋盘没变化时也隔这么久重算一次：按钮被按掉、箱子小幅移动时标记不会过期。 */
     private static final int RESOLVE_INTERVAL = 10;
 
@@ -45,6 +48,10 @@ public final class BoulderSolver extends DungeonPuzzleSolver {
     /** 上一次解算时的棋盘，箱子没动就不用每 tick 跑 A*。 */
     private String lastBoard;
     private int ticks;
+    /** 后台正在解算的棋盘；同一棋盘不重复提交。 */
+    private String solvingBoard;
+    /** 解算版本号，棋盘变化后旧线程的结果会被丢弃。 */
+    private int solveVersion;
 
     public BoulderSolver() {
         super("boxes-room", "boulder");
@@ -61,27 +68,46 @@ public final class BoulderSolver extends DungeonPuzzleSolver {
         // 标记的按钮被按掉后会变成空气，这时必须立刻重算
         boolean buttonGone = button != null && !mc.level.getBlockState(button).is(Blocks.STONE_BUTTON);
         if (!boardChanged && !buttonGone && ticks % RESOLVE_INTERVAL != 0) return;
+        // 同一个棋盘还在后台算，等结果就好
+        if (key.equals(solvingBoard)) return;
+
         lastBoard = key;
+        solvingBoard = key;
+        int version = ++solveVersion;
+        List<GameState> initialStates = initialStates(board);
 
-        List<int[]> solution = aStarSolve(initialStates(board));
-        if (solution == null) {
-            // 可能是箱子正在被活塞推动的中间状态，等下一次重算
-            linePoints = null;
-            button = null;
-            return;
-        }
+        // A* 最多展开五万次，放到后台线程避免卡主线程；结果回到客户端线程再更新状态
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return aStarSolve(initialStates);
+            } catch (Throwable throwable) {
+                ToolList.getInstance().log.warn("推箱子解算失败", throwable);
+                return null;
+            }
+        }).thenAcceptAsync(solution -> {
+                    // 棋盘已经变了（推了箱子/离开房间），丢弃旧结果
+                    if (version != solveVersion) return;
+                    solvingBoard = null;
+                    if (!key.equals(lastBoard) || mc.level == null) return;
+                    if (solution == null) {
+                        // 可能是箱子正在被活塞推动的中间状态，等下一次重算
+                        linePoints = null;
+                        button = null;
+                        return;
+                    }
 
-        Vec3[] points = new Vec3[solution.size()];
-        for (int i = 0; i < solution.size(); i++) {
-            int[] coordinate = solution.get(i);
-            BlockPos relative = board.position(coordinate[0], coordinate[1])
-                    .relative(Direction.Axis.Y, -1);
-            points[i] = Vec3.atCenterOf(room.relativeToActual(relative));
-        }
-        linePoints = points;
-        button = findButton(mc.level, points);
-        // 路线上已经没有按钮了，说明已经推完
-        if (button == null) linePoints = null;
+                    Vec3[] points = new Vec3[solution.size()];
+                    for (int i = 0; i < solution.size(); i++) {
+                        int[] coordinate = solution.get(i);
+                        BlockPos relative = board.position(coordinate[0], coordinate[1])
+                                .relative(Direction.Axis.Y, -1);
+                        points[i] = Vec3.atCenterOf(room.relativeToActual(relative));
+                    }
+                    linePoints = points;
+                    button = findButton(mc.level, points);
+                    // 路线上已经没有按钮了，说明已经推完
+                    if (button == null) linePoints = null;
+                }, mc);
     }
 
     @Override
@@ -110,14 +136,17 @@ public final class BoulderSolver extends DungeonPuzzleSolver {
         linePoints = null;
         button = null;
         lastBoard = null;
+        solvingBoard = null;
+        solveVersion++;
         ticks = 0;
     }
 
-    /** 把房间里的箱子读成 7x7 棋盘；第一排是固定的玩家出发线。 */
+    /** 把房间里的箱子读成 7x7 棋盘；最后一行是玩家出发线（z=6）。 */
     private static Board readBoard(ClientLevel level, RoomMatcher.Match room) {
         Board board = new Board();
         int column = 0;
-        for (int z = 25; z > 8; z--) {
+        // 7x7 全部从世界读取，包括最南边的出发线（z=6）
+        for (int z = 25; z > 5; z--) {
             int row = 0;
             for (int x = 25; x > 5; x--) {
                 if (Math.abs(25 - x) % 3 == 1 && Math.abs(25 - z) % 3 == 1) {
@@ -216,9 +245,7 @@ public final class BoulderSolver extends DungeonPuzzleSolver {
 
         private Board() {
             for (char[] row : cells) Arrays.fill(row, '.');
-            // 最后一排是玩家出发线，3D 坐标固定在最南边
             for (int column = 0; column < BOARD_SIZE; column++) {
-                cells[BOARD_SIZE - 1][column] = 'P';
                 positions[BOARD_SIZE - 1][column] = new BlockPos(24 - 3 * column, BASE_Y, 6);
             }
         }

@@ -70,6 +70,7 @@ public class AutoEnchantmentTableGameListener extends AbstractListener {
         lastAdded = 0;
         ultrasequencerOrder.clear();
         knownItems.clear();
+        knownButHiddenItems.clear();
         if (!ConfigManager.autoEnchantTableGame.getValue() || !(screen instanceof ContainerScreen containerScreen)) return;
         ChestMenu menu = containerScreen.getMenu();
         Container container = menu.getContainer();
@@ -219,8 +220,11 @@ public class AutoEnchantmentTableGameListener extends AbstractListener {
     private void onRenderItem(GuiGraphicsExtractor guiGraphicsExtractor, ItemStack itemStack, int x, int y) {
 
         int count = 0;
-        for (ItemStackPack value : knownButHiddenItems.values()) {
-            if(Objects.equals(value, new ItemStackPack(itemStack))) count++;
+        if(!knownButHiddenItems.isEmpty()) {
+            ItemStackPack instance = new ItemStackPack(itemStack);
+            for (ItemStackPack value : knownButHiddenItems.values()) {
+                if (Objects.equals(value, instance)) count++;
+            }
         }
         if(count > 0) guiGraphicsExtractor.fill(x, y, x + 16, y + 16, count > 1 ? 0xFF00FF00 : 0xFFFF0000);
 
@@ -236,12 +240,12 @@ public class AutoEnchantmentTableGameListener extends AbstractListener {
                             if(packet1.getItem().is(Items.STAINED_GLASS.cyan())) {
                                 if(knownItems.containsKey(packet1.getSlot())) {
                                     menu.setItem(packet1.getSlot(), packet1.getStateId(), knownItems.get(packet1.getSlot()).itemStack);
-                                    knownButHiddenItems.put(packet1.getSlot(), knownItems.get(packet1.getSlot()));
+                                    mc.execute(() -> knownButHiddenItems.put(packet1.getSlot(), knownItems.get(packet1.getSlot())));
                                     return true;
                                 }
                             } else {
                                 knownItems.put(packet1.getSlot(), new ItemStackPack(packet1.getItem()));
-                                knownButHiddenItems.remove(packet1.getSlot());
+                                mc.execute(() -> knownButHiddenItems.remove(packet1.getSlot()));
                             }
                         }
                     }
@@ -255,16 +259,17 @@ public class AutoEnchantmentTableGameListener extends AbstractListener {
                         if (containerId == menu.containerId) {
                             List<ItemStack> items = new ArrayList<>(items1);
                             for (int i = 0; i < items.size(); i++) {
+                                int finalI = i;
                                 if(items.get(i).is(Items.STAINED_GLASS.cyan())) {
                                     if(knownItems.containsKey(i)) {
                                         items.set(i, knownItems.get(i).itemStack);
-                                        knownButHiddenItems.put(i, knownItems.get(i));
+                                        mc.execute(() -> knownButHiddenItems.put(finalI, knownItems.get(finalI)));
                                     }
                                 } else {
-                                    knownButHiddenItems.remove(i);
+                                    mc.execute(() -> knownButHiddenItems.remove(finalI));
                                 }
                             }
-                            menu.initializeContents(stateId, items, carriedItem);
+                            mc.execute(() -> menu.initializeContents(stateId, items, carriedItem));
                             return true;
                         }
                     }

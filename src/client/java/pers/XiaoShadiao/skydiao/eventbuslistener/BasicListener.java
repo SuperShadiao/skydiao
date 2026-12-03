@@ -345,7 +345,18 @@ public class BasicListener extends AbstractListener {
             }
         }
 
-        if(message.contains("加入了组队") || message.contains("离开了组队") || message.contains("解散") || message.endsWith("joined the party.") || message.endsWith("left the party.") || message.contains("disband") || message.contains("disconnect")) {
+        if(message.contains("加入了组队") ||
+                message.contains("离开了组队") ||
+                message.contains("解散") ||
+                message.contains("踢出") ||
+                message.endsWith("joined the party.") ||
+                message.endsWith("left the party.") ||
+                message.contains("disband") ||
+                message.contains("disconnect") ||
+                message.contains("kick") ||
+                /*Party Finder > XXX joined the dungeon group! (Mage Level 29)*/
+                message.startsWith("Party Finder >")
+        ) {
             delayTickExecutor.delayExec(() -> ToolList.getInstance().updatePartyInfo(), 5);
         }
     }

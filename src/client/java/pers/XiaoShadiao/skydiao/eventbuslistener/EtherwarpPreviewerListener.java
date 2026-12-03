@@ -42,12 +42,16 @@ public class EtherwarpPreviewerListener extends AbstractListener {
         if(hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == HitResult.Type.BLOCK) {
             BlockPos target = blockHitResult.getBlockPos();
             Color previewColor;// = new Color(ConfigManager.etherwarpCanWarpPreviewColor.getValue());
+            float previewAlpha;
             if(!BlockHelper.hasCollision(target.above()) && !BlockHelper.hasCollision(target.above(2))) {
                 previewColor = new Color(ConfigManager.etherwarpCanWarpPreviewColor.getValue());
+                previewAlpha = (float) (double) ConfigManager.etherwarpCanWarpPreviewColorAlpha.getValue();
             } else {
                 previewColor = new Color(ConfigManager.etherwarpCannotWarpPreviewColor.getValue());
+                previewAlpha = (float) (double) ConfigManager.etherwarpCannotWarpPreviewColorAlpha.getValue();
             }
-            RenderUtils.renderESP(wrLine, target, previewColor.getRed() / 255f, previewColor.getGreen() / 255f, previewColor.getBlue() / 255f, 1, false, true);
+            previewAlpha = Math.clamp(previewAlpha, 0, 1);
+            RenderUtils.renderESP(wrLine, target, previewColor.getRed() / 255f, previewColor.getGreen() / 255f, previewColor.getBlue() / 255f, previewAlpha, false, true);
         }
 
         wrLine.finishDraw();

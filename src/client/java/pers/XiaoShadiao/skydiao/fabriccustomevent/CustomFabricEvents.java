@@ -12,6 +12,10 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import pers.XiaoShadiao.skydiao.utils.StatusManager;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class CustomFabricEvents {
 
@@ -101,6 +105,70 @@ public final class CustomFabricEvents {
         public void update(double tps, String formattedTPS);
     }
 
+    /** 单个物品价格达到阈值时视为稀有掉落，默认 10m；不同岛屿/战利品池可以单独覆盖。 */
+    public static final double DEFAULT_RARE_ITEM_DROP_THRESHOLD = 10_000_000d;
+    private static final Map<String, Double> RARE_ITEM_DROP_THRESHOLDS = new ConcurrentHashMap<>();
+    private static final Map<String, Double> ISLAND_RARE_ITEM_DROP_THRESHOLDS = new ConcurrentHashMap<>();
+
+    static {
+        // 占位：Hub 10m，其余岛屿暂用默认 10m，后续按实际情况通过 setRareItemDropThresholdForIsland 覆盖
+        ISLAND_RARE_ITEM_DROP_THRESHOLDS.put("hub", 10_000_000d);
+    }
+
+    public static final Event<@NotNull RareItemDropEvent> ON_RARE_ITEM_DROP = EventFactory.createArrayBacked(RareItemDropEvent.class, callbacks -> (dropFrom, itemId, itemDisplayName, exampleItem, price) -> {
+        for (RareItemDropEvent callback : callbacks) {
+            callback.onRareItemDrop(dropFrom, itemId, itemDisplayName, exampleItem, price);
+        }
+    });
+
+    public interface RareItemDropEvent {
+        public void onRareItemDrop(String dropFrom, String itemId, String itemDisplayName, ItemStack exampleItem, double price);
+    }
+
+    /**
+     * 设置某个战利品池的稀有掉落价格阈值，例如 {@code setRareItemDropThreshold("Corpse", 10_000_000)}。
+     */
+    public static void setRareItemDropThreshold(String dropFrom, double threshold) {
+        if (dropFrom == null || dropFrom.isBlank() || threshold < 0) return;
+        RARE_ITEM_DROP_THRESHOLDS.put(dropFrom, threshold);
+    }
+
+    /**
+     * 设置某个岛屿的稀有掉落价格阈值（key 使用 {@link StatusManager#getMode()}，例如 {@code hub}）。
+     * 未设置的岛屿使用默认值 10m。
+     */
+    public static void setRareItemDropThresholdForIsland(String island, double threshold) {
+        if (island == null || island.isBlank() || threshold < 0) return;
+        ISLAND_RARE_ITEM_DROP_THRESHOLDS.put(island, threshold);
+    }
+
+    /**
+     * 优先级：当前岛屿阈值 → 战利品池阈值 → 默认 10m。
+     */
+    public static double getRareItemDropThreshold(String dropFrom) {
+        String island = StatusManager.get().getMode();
+        if (island != null) {
+            Double islandThreshold = ISLAND_RARE_ITEM_DROP_THRESHOLDS.get(island);
+            if (islandThreshold != null) return islandThreshold;
+        }
+        if (dropFrom != null) {
+            Double poolThreshold = RARE_ITEM_DROP_THRESHOLDS.get(dropFrom);
+            if (poolThreshold != null) return poolThreshold;
+        }
+        return DEFAULT_RARE_ITEM_DROP_THRESHOLD;
+    }
+
+    /**
+     * 当单个物品价格达到当前岛屿/战利品池的阈值时触发 {@link #ON_RARE_ITEM_DROP}。
+     *
+     * @return 是否触发了事件
+     */
+    public static boolean fireRareItemDropIfRare(String dropFrom, String itemId, String itemDisplayName, ItemStack exampleItem, double price) {
+        if (price < getRareItemDropThreshold(dropFrom)) return false;
+        ON_RARE_ITEM_DROP.invoker().onRareItemDrop(dropFrom, itemId, itemDisplayName, exampleItem, price);
+        return true;
+    }
+
     public enum ClickType {
         LEFT(1),
         MIDDLE(2),
@@ -126,8 +194,7 @@ public final class CustomFabricEvents {
         }
     }
 
-    public static final Event<@NotNull SimulatorClickEvent> ON_SIMULATOR_CLICK = EventFactory.createArrayBacked(SimulatorClickEvent.class, callbacks -> (type) -> {
-        boolean cancelled = false;
+    public static final Event<@NotNull SimulatorClickEvent> ON_SIMULATOR_CLICK = EventFactory.createArrayBacked(SimulatorClickEvent.class, callbacks -> (type) -> {        boolean cancelled = false;
         for (SimulatorClickEvent callback : callbacks) {
             cancelled |= callback.onSimulatorClick(type);
         }

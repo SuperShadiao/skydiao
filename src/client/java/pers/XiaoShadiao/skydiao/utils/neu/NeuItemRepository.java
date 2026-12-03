@@ -44,6 +44,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -90,6 +91,7 @@ public final class NeuItemRepository {
     });
 
     private volatile Map<String, NeuItem> items = Map.of();
+    private volatile Map<String, List<String>> internalNamesByDisplayName = Map.of();
     private volatile List<Recipe> recipes = List.of();
     private volatile Map<String, List<Recipe>> recipesByOutput = Map.of();
     private volatile Map<String, List<Recipe>> recipesByInput = Map.of();
@@ -212,6 +214,7 @@ public final class NeuItemRepository {
         Path zip = zipPath();
         if (!Files.exists(zip)) {
             items = Map.of();
+            internalNamesByDisplayName = Map.of();
             recipes = List.of();
             recipesByOutput = Map.of();
             recipesByInput = Map.of();
@@ -245,6 +248,7 @@ public final class NeuItemRepository {
                 }
             }
             items = Map.copyOf(loaded);
+            internalNamesByDisplayName = buildDisplayNameIndex(items);
 
             loadRecipes(zipFile);
             loadOverlayColors(zipFile);
@@ -629,6 +633,22 @@ public final class NeuItemRepository {
         return Optional.empty();
     }
 
+    /**
+     * 按物品显示名反查内部名（NEU internalName）。忽略颜色码、前导图标、大小写和多余空格。
+     * 同名物品（附魔书、宠物、皮肤等）会返回多个结果，调用方需自行处理歧义。
+     */
+    public List<String> findInternalNamesByDisplayName(String displayName) {
+        return internalNamesByDisplayName.getOrDefault(normalizeDisplayName(displayName), List.of());
+    }
+
+    /**
+     * 仅在显示名唯一时返回内部名；存在同名物品时返回 empty，避免随机命中。
+     */
+    public Optional<String> findInternalNameByDisplayName(String displayName) {
+        List<String> internalNames = findInternalNamesByDisplayName(displayName);
+        return internalNames.size() == 1 ? Optional.of(internalNames.getFirst()) : Optional.empty();
+    }
+
     public List<NeuItem> browse(int limit) {
         return items.values().stream()
                 .sorted(Comparator.comparing(item -> stripColors(item.displayName()), String.CASE_INSENSITIVE_ORDER))
@@ -950,6 +970,43 @@ public final class NeuItemRepository {
         return text;
     }
 
+    private static Map<String, List<String>> buildDisplayNameIndex(Map<String, NeuItem> loaded) {
+        Map<String, List<String>> index = new HashMap<>(loaded.size());
+        for (NeuItem item : loaded.values()) {
+            String displayName = item.displayName() != null && !item.displayName().isBlank()
+                    ? item.displayName()
+                    : item.internalName();
+            String key = normalizeDisplayName(displayName);
+            if (!key.isEmpty()) {
+                index.computeIfAbsent(key, ignored -> new ArrayList<>(1)).add(item.internalName());
+            }
+        }
+        Map<String, List<String>> frozen = new HashMap<>(index.size());
+        index.forEach((key, value) -> frozen.put(key, List.copyOf(value)));
+        return Map.copyOf(frozen);
+    }
+
+    private static String normalizeDisplayName(String value) {
+        if (value == null) {
+            return "";
+        }
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKC)
+                .replaceAll("§.", "")
+                .replaceAll("\\[Lvl \\{LVL}\\]", " ")
+                .replaceAll("\\s*\\((Rift\\s+)?NPC\\)\\s*$", "")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+        int start = 0;
+        while (start < normalized.length()) {
+            int codePoint = normalized.codePointAt(start);
+            if (Character.isLetterOrDigit(codePoint)) {
+                break;
+            }
+            start += Character.charCount(codePoint);
+        }
+        return normalized.substring(start).replaceAll("\\s+", " ").trim();
+    }
+
     private static String baseId(String token) {
         if (token == null) {
             return "";
@@ -1013,8 +1070,10 @@ public final class NeuItemRepository {
                 }
             }
         }
+        // Hypixel 用空数组 ench 表示"只有附魔光效、没有真实原版附魔"（例如 Enchanted Gold Block），
+        // 所以 ench 字段存在即需要光效，空数组也算。
         JsonElement ench = nbt.get("ench");
-        return ench != null && ench.isJsonArray() && !ench.getAsJsonArray().isEmpty();
+        return ench != null && ench.isJsonArray();
     }
 
     private static Identifier parseIdentifier(String value) {

@@ -659,6 +659,19 @@ public class ToolList {
         String id = customData.getStringOr("id", "");
         if (id.isEmpty()) return "";
 
+        // 游戏内宠物 id 固定为 "PET"，但 NEU/REI 的宠物 id 是 "GRIFFIN;4" 这类内部名。
+        // 两者都带 petInfo，统一按 petInfo 里的 type/tier 生成价格 API id。
+        String petInfoJson = customData.getStringOr("petInfo", "");
+        if (!petInfoJson.isEmpty()) {
+            try {
+                JsonObject petInfo = JsonParser.parseString(petInfoJson).getAsJsonObject();
+                String type = petInfo.get("type").getAsString().toUpperCase(Locale.ENGLISH);
+                String tier = petInfo.get("tier").getAsString().toUpperCase(Locale.ENGLISH);
+                return "LVL_1_" + tier + "_" + type;
+            } catch (Exception ignored) {
+            }
+        }
+
         if (customData.contains("is_shiny")) return "SHINY_" + id;
 
         return switch (id) {
@@ -668,18 +681,7 @@ public class ToolList {
                 if (enchantment.isEmpty()) yield id;
                 yield "ENCHANTMENT_" + enchantment.toUpperCase(Locale.ENGLISH) + "_" + enchantments.getIntOr(enchantment, 0);
             }
-            case "PET" -> {
-                String petInfoJson = customData.getStringOr("petInfo", "");
-                if (petInfoJson.isEmpty()) yield id;
-                try {
-                    JsonObject petInfo = JsonParser.parseString(petInfoJson).getAsJsonObject();
-                    String type = petInfo.get("type").getAsString().toUpperCase(Locale.ENGLISH);
-                    String tier = petInfo.get("tier").getAsString().toUpperCase(Locale.ENGLISH);
-                    yield "LVL_1_" + tier + "_" + type;
-                } catch (Exception ignored) {
-                    yield id;
-                }
-            }
+            case "PET" -> id;
             case "POTION" -> {
                 String potion = customData.getStringOr("potion", "");
                 int level = customData.getIntOr("potion_level", 0);

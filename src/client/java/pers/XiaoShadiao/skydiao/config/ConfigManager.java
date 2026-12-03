@@ -78,6 +78,8 @@ public class ConfigManager {
 
     public static final BooleanConfigOption mineshaftSharing = new BooleanConfigOption("skyblockmineshaftsharing", true);
     public static final BooleanConfigOption mineshaftShareCorpseInChat = new BooleanConfigOption("mineshaftsharecorpseinchat", false);
+    public static final BooleanConfigOption corpseProfitTracker = new BooleanConfigOption("corpseprofittracker", true);
+    public static final BooleanConfigOption rareDropDetector = new BooleanConfigOption("raredropdetector", true);
     public static final BooleanConfigOption autogg = new BooleanConfigOption("autogg", true);
     public static final SelectConfigOption language = new SelectConfigOption("language", CrowdinI18nManager.fromSystemLanguage().ordinal(), Arrays.stream(CrowdinI18nManager.LangCode.values()).map(v -> v.displayName).toList());
     public static final BooleanConfigOption dungeonRenderDangerousEnemy = new BooleanConfigOption("skyblockdungeonenemydisplay", true);
@@ -142,6 +144,19 @@ public class ConfigManager {
     public static final BooleanConfigOption gardenTrapPrompt = new BooleanConfigOption("gardentrapprompt", true);
     public static final BooleanConfigOption gardenBonusPrompt = new BooleanConfigOption("gardenbonusprompt", true);
     public static final BooleanConfigOption gardenPestESP = new BooleanConfigOption("gardenpestesp", true);
+    public static final BooleanConfigOption dianaHelper = new BooleanConfigOption("dianahelper", true);
+    public static final BooleanConfigOption dianaSphinxAnswer = new BooleanConfigOption("dianasphinxanswer", false);
+    public static final BooleanConfigOption dianaRareMobShare = new BooleanConfigOption("dianararemobshare", true);
+    public static final TimeDelayOption dianaShareDelay = new TimeDelayOption("dianasharedelay", 0);
+    public static final BooleanConfigOption dianaWarpSuggestion = new BooleanConfigOption("dianawarpsuggestion", false);
+    public static final BooleanConfigOption dianaWarpAuto = new BooleanConfigOption("dianawarpauto", false);
+    public static final BooleanConfigOption dianaWarpOnShare = new BooleanConfigOption("dianawarponshare", true);
+    public static final BooleanConfigOption dianaWarpHub = new BooleanConfigOption("dianawarphub", true);
+    public static final BooleanConfigOption dianaWarpCastle = new BooleanConfigOption("dianawarpcastle", false);
+    public static final BooleanConfigOption dianaWarpCrypt = new BooleanConfigOption("dianawarpcrypt", false);
+    public static final BooleanConfigOption dianaWarpDa = new BooleanConfigOption("dianawarpda", false);
+    public static final BooleanConfigOption dianaWarpWizard = new BooleanConfigOption("dianawarpwizard", false);
+    public static final BooleanConfigOption dianaWarpStonks = new BooleanConfigOption("dianawarpstonks", true);
     public static final BooleanConfigOption fsGardenMoonFlowerMode = new BooleanConfigOption("fsgardenmoonflowermode", true).flagAsMacroFeature();
     public static final BooleanConfigOption fsGardenMoonFlowerModeKeepNightFarming = new BooleanConfigOption("fsgardenmoonflowermodekeepnightfarming", true).flagAsMacroFeature();
     public static final BooleanConfigOption hotspotrender = new BooleanConfigOption("hotspotrender", true);
@@ -304,6 +319,7 @@ public class ConfigManager {
     public static final BooleanConfigOption itemRarityRender = new BooleanConfigOption("itemrarityrender", true);
     public static final BooleanConfigOption itemPriceTooltip = new BooleanConfigOption("itempricetooltip", true);
     public static final BooleanConfigOption itemMuseumDonateStateTooltip = new BooleanConfigOption("itemmuseumdonatestatetooltip", true);
+    public static final BooleanConfigOption accessoryTooltip = new BooleanConfigOption("accessorytooltip", true);
     public static final BooleanConfigOption deployableHUD = new BooleanConfigOption("deployablehud", true);
     public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", false);
     public static final BooleanConfigOption quickNav = new BooleanConfigOption("quicknav", true);
@@ -343,6 +359,8 @@ public class ConfigManager {
     public static final DoubleConfigOption blockOverlayAlpha = new DoubleConfigOption("blockoverlayalpha", 0.33);
     public static final ColorConfigOption etherwarpCanWarpPreviewColor = new ColorConfigOption("etherwarpcanwarppreviewcolor", 0x00FF00);
     public static final ColorConfigOption etherwarpCannotWarpPreviewColor = new ColorConfigOption("etherwarpcannotwarppreviewcolor", 0xFF0000);
+    public static final DoubleConfigOption etherwarpCanWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcanwarppreviewcoloralpha", 1d);
+    public static final DoubleConfigOption etherwarpCannotWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcannotwarppreviewcoloralpha", 1d);
     public static final BooleanConfigOption f7MaxorCrystalESP = new BooleanConfigOption("f7maxorcrystalesp", true);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
@@ -473,7 +491,7 @@ public class ConfigManager {
                     highSpeedDownload, openAutoClickAction,
                     openAllAutoClickKeybindAction, openClearStashCommand,
                     enchantTableSuperPairHelper, enchantedBookPreview,
-                    etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor
+                    etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha
             )),
             Map.entry("寻路系统", List.of(pfAllowBreak, pfAllowPlace, pfStopWhenTP, pfTimeout, pathfinderallowbreakwhengetslowmining, pfXRay)),
             Map.entry("自动类", List.of(macroReplay, macroReplaySelfCleaning, autoEnchantTableGame, autoHarp,
@@ -483,7 +501,7 @@ public class ConfigManager {
                     skyblockautobloodfiend, skyblockautobloodfiendlowhealth,
                     iAutoObsidian, iAutoObsidianWR, obsidianPositionHelper, autoObsidianPositionsFile, drillSlot, lanternSlot, obsidianPlayerCheckRange, obsidianPlayerCheck, obsidianTheEndCheck, obsidianCycleTicks,
                     autoPickupPhoneRing, autoPlayBeachBall, autoPlayBeachBallAutoStopAt40, autoEvaluateFossils, autoEvaluateFossilsAutoRestart)),
-            Map.entry("mining", List.of(mineshaftHelper, mineshaftSharing, mineshaftShareCorpseInChat, mineshaftShareAnnounce,
+            Map.entry("mining", List.of(mineshaftHelper, mineshaftSharing, mineshaftShareCorpseInChat, corpseProfitTracker, mineshaftShareAnnounce,
                     skyblockSafeIsland, mineshaftEnterLoadout, mineshaftExitLoadout,
                     crystalHollowHelper, crystalHollowScanBlue, crystalHollowScanPurple,
                     crystalHollowScanYellow, crystalHollowScanOrange, crystalHollowScanGreen,
@@ -500,6 +518,8 @@ public class ConfigManager {
             )),
             Map.entry("foraging", List.of(galateashulker, treeProgress, autoReel, autoReelAutoAim, torrhusCanyonHelper, safariBoardcastHotspot, safariBoardcastTradeNPC, safariRenderTargetESP, floorDroppingRender)),
             Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest)),
+            Map.entry("diana", List.of(dianaHelper, dianaSphinxAnswer, dianaRareMobShare, dianaShareDelay, dianaWarpSuggestion, dianaWarpAuto, dianaWarpOnShare,
+                    dianaWarpHub, dianaWarpCastle, dianaWarpCrypt, dianaWarpDa, dianaWarpWizard, dianaWarpStonks)),
             Map.entry("fishing", List.of(hotspotrender, autogg, lotusAtollHelper, fishingBigFishRender, fishingBigFishTip)),
             Map.entry("dungeon", List.of(dungeonRenderDangerousEnemy, dungeonKeyRender, dungeonKeyNotification, dungeonRenderTraps, necronLadderNotification,
 
@@ -544,7 +564,7 @@ public class ConfigManager {
                     handOffsetX, handOffsetY, handOffsetZ,
                     handSwingPointOffsetX, handSwingPointOffsetY, handSwingPointOffsetZ,
                     handSwingSpeedMultiplier,
-                    itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, noHurtcam,
+                    itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
                     quickNav, openQuickNavConfig,
                     betterStorage,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,

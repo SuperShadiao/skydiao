@@ -77,7 +77,7 @@ public class XiaoShadiaoIslandCosmetic extends AbstractListener {
     private void onClientTick(Minecraft mc) {
         if (disabled()) return;
 
-        currentVideo.keepPlaySound();
+        currentVideo.keepPlaybackAlive();
     }
 
     private ToolList.ThreadedTask<Boolean> checkFileExist() {

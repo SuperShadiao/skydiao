@@ -36,6 +36,7 @@
     "basic": "基本设置",
     "mining": "挖矿类",
     "dungeon": "地牢",
+    "diana": "Diana",
     "foraging": "林业类",
     "rift": "Rift类",
     "combat": "战斗类",
@@ -511,6 +512,14 @@
     "mineshaftsharecorpseinchat": {
       "configname": "§e聊天栏显示Mineshaft尸体信息",
       "description": "§e开启后将Mineshaft分享中的尸体种类和数量额外显示在聊天提示下方；尸体信息始终显示在悬停提示中"
+    },
+    "corpseprofittracker": {
+      "configname": "§eMineshaft尸体利润",
+      "description": "§e开启后每次开启Glacite Mineshaft尸体时, 在聊天栏显示掉落物总价值、钥匙成本和最终利润"
+    },
+    "raredropdetector": {
+      "configname": "§e稀有掉落检测",
+      "description": "§e聊天栏出现RARE DROP/PET DROP时, 结合背包与stash延迟识别, 物品价值达到当前岛屿阈值时触发稀有掉落事件"
     },
     "skyblockmineshaftsharingskyblockonly": {
       "configname": "§eSkyblock Mineshaft仅Skb提示",
@@ -1359,6 +1368,58 @@
       "configname": "§e花园害虫ESP",
       "description": "§e开启后, 高亮花园的害虫"
     },
+    "dianahelper": {
+      "configname": "§eDiana 挖宝助手",
+      "description": "§e总开关: 铲子粒子猜点、粒子箭猜点、埋点类型识别、稀有怪坐标共享和 warp 建议; 关闭后这些功能全部失效"
+    },
+    "dianasphinxanswer": {
+      "configname": "§eDiana 自动回答 Sphinx",
+      "description": "§e开启后, 自动回答 Sphinx 提出的问题"
+    },
+    "dianararemobshare": {
+      "configname": "§eDiana 稀有怪坐标共享",
+      "description": "§e挖到 Sphinx/Inquisitor/Manticore/King Minos 时用 /pc 分享带签名的坐标, 同时接收并校验队友的分享; 靠近5格或60秒后移除"
+    },
+    "dianasharedelay": {
+      "configname": "§eDiana 分享延迟 (毫秒)",
+      "description": "§e挖到稀有怪后延迟多少毫秒再发送 /pc 分享消息, 取值范围 0~1000, 0 为立即发送"
+    },
+    "dianawarpsuggestion": {
+      "configname": "§eDiana 挖宝 warp 建议",
+      "description": "§e目标点位太远且某个 warp 点离目标更近时, 提示按快捷键传送到该 warp 点"
+    },
+    "dianawarpauto": {
+      "configname": "§eDiana 自动执行 warp",
+      "description": "§e出现 warp 建议后不提示按键, 改为显示自动传送标题, 并在 0.5 秒后自动执行对应 /warp 指令"
+    },
+    "dianawarponshare": {
+      "configname": "§eDiana 分享点触发 warp",
+      "description": "§e收到稀有怪分享 waypoint 时也触发 warp 建议(自动模式同样生效); 关闭后只有挖到埋点才会触发"
+    },
+    "dianawarphub": {
+      "configname": "§eDiana warp: Hub",
+      "description": "§e允许 warp 建议使用 /warp hub; 未解锁该传送点时关闭"
+    },
+    "dianawarpcastle": {
+      "configname": "§eDiana warp: Castle",
+      "description": "§e允许 warp 建议使用 /warp castle; 未解锁该传送点时关闭"
+    },
+    "dianawarpcrypt": {
+      "configname": "§eDiana warp: Crypt",
+      "description": "§e允许 warp 建议使用 /warp crypt; 未解锁该传送点时关闭"
+    },
+    "dianawarpda": {
+      "configname": "§eDiana warp: Dark Auction",
+      "description": "§e允许 warp 建议使用 /warp da; 未解锁该传送点时关闭"
+    },
+    "dianawarpwizard": {
+      "configname": "§eDiana warp: Wizard",
+      "description": "§e允许 warp 建议使用 /warp wizard; 未解锁该传送点时关闭"
+    },
+    "dianawarpstonks": {
+      "configname": "§eDiana warp: Stonks",
+      "description": "§e允许 warp 建议使用 /warp stonks; 未解锁该传送点时关闭"
+    },
     "f7autoswapenderdragoninwitherking": {
       "configname": "§eM7自动切换末影龙宠物",
       "description": "§e进入第五阶段凋零王阶段时, 自动切换到末影龙宠物"
@@ -1600,6 +1661,10 @@
       "configname": "§e物品博物馆捐赠状态提示",
       "description": "§e在物品的Tooltip显示该物品是否捐赠到博物馆过"
     },
+    "accessorytooltip": {
+      "configname": "§e护符收集状态提示",
+      "description": "§e在护符Tooltip显示已收集/未收集/可升级/会降级；打开过护符背包后才会显示"
+    },
     "statusbars": {
       "configname": "§e血量/蓝量状态条",
       "description": "§e在快捷栏上方显示自绘的血量、蓝量与防御条"
@@ -1752,6 +1817,14 @@
       "configname": "§eEtherwarp不能传送预览颜色",
       "description": "§e设置手持AOTV潜行时, 瞄准的位置不能Etherwarp传送的预览的颜色"
     },
+    "etherwarpcanwarppreviewcoloralpha": {
+      "configname": "§eEtherwarp可以传送预览颜色透明度",
+      "description": "§e设置手持AOTV潜行时, 瞄准的位置可以Etherwarp传送的预览的颜色的透明度, 取值范围为0.0~1.0, 0为完全透明不可视, 1为完全不透明可见"
+    },
+    "etherwarpcannotwarppreviewcoloralpha": {
+      "configname": "§eEtherwarp不能传送预览颜色透明度",
+      "description": "§e设置手持AOTV潜行时, 瞄准的位置不能Etherwarp传送的预览的颜色的透明度, 取值范围为0.0~1.0, 0为完全透明不可视, 1为完全不透明可见"
+    },
     "f7maxorcrystalesp": {
       "configname": "§eMaxor Crystal ESP",
       "description": "§e高亮显示Maxor阶段的水晶"
@@ -1793,7 +1866,8 @@
         "togglefarmingscript": "开关农业脚本",
         "toggleSprint": "切换强制疾跑",
         "toggleAutoUseFireVeilWand": "切换自动使用Fire Veil Wand",
-        "useFireVeilWandItem": "快速使用Fire Veil Wand物品"
+        "useFireVeilWandItem": "快速使用Fire Veil Wand物品",
+        "fastWarp": "快速传送"
       }
     }
   },

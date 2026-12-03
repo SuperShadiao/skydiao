@@ -60,42 +60,55 @@ public class ItemPriceTooltipListener extends AbstractListener {
 
         int count = Math.max(stack.getCount(), 1);
 
-        // Bazaar 优先。Bazaar 物品不再显示 Lowest BIN，和后端数据的分工一致。
+        boolean bazaarItem = false;
+        // NPC Sell 的参考价：Bazaar Sell Price 或 AH Lowest BIN，用于判断卖给 NPC 是否划算
+        Double marketPrice = null;
+
+        // Bazaar 优先。Bazaar 物品不显示 Lowest BIN。
         if (PriceDataManager.isBazaarReady()) {
             PriceDataManager.BazaarProduct product = PriceDataManager.getBazaarProduct(apiId);
             if (product != null) {
                 lines.add(priceLine("Bazaar Buy Price:", product.weightedBuyPrice(), count));
                 lines.add(priceLine("Bazaar Sell Price:", product.bestBid(), count));
-                return;
+                marketPrice = product.bestBid();
+                bazaarItem = true;
             }
         }
 
-        if (PriceDataManager.isAuctionDataReady()) {
+        if (!bazaarItem && PriceDataManager.isAuctionDataReady()) {
             Double lowestBin = PriceDataManager.getLowestBin(apiId);
             if (lowestBin != null) {
                 lines.add(priceLine("Lowest BIN Price:", lowestBin, count));
+                marketPrice = lowestBin;
             }
         }
 
-        if (SHOW_ONE_DAY_AVERAGE) {
-            Double average1Day = PriceDataManager.getAverage1Day(apiId);
-            if (average1Day != null) {
-                lines.add(priceLine("1 Day Avg. Price:", average1Day, count));
-            }
+        Double npcSellPrice = PriceDataManager.getNpcSellPrice(apiId);
+        if (npcSellPrice != null) {
+            lines.add(npcSellLine(npcSellPrice, count, marketPrice));
         }
 
-        if (SHOW_THREE_DAY_AVERAGE) {
-            Double average3Day = PriceDataManager.getAverage3Day(apiId);
-            if (average3Day != null) {
-                lines.add(priceLine("3 Day Avg. Price:", average3Day, count));
+        if (!bazaarItem) {
+            if (SHOW_ONE_DAY_AVERAGE) {
+                Double average1Day = PriceDataManager.getAverage1Day(apiId);
+                if (average1Day != null) {
+                    lines.add(priceLine("1 Day Avg. Price:", average1Day, count));
+                }
             }
-        }
 
-        // Est. Item Value：和 Skyblocker 一样，Bazaar 物品已在上面提前返回
-        double estimatedValue = NetworthDataManager.getEstimatedValue(
-                stack, ToolList.getInstance().tryGetSkyblockItemId(stack), apiId, count);
-        if (estimatedValue > 0) {
-            lines.add(estimatedValueLine(estimatedValue, count));
+            if (SHOW_THREE_DAY_AVERAGE) {
+                Double average3Day = PriceDataManager.getAverage3Day(apiId);
+                if (average3Day != null) {
+                    lines.add(priceLine("3 Day Avg. Price:", average3Day, count));
+                }
+            }
+
+            // Est. Item Value：和 Skyblocker 一样，Bazaar 物品不显示
+            double estimatedValue = NetworthDataManager.getEstimatedValue(
+                    stack, ToolList.getInstance().tryGetSkyblockItemId(stack), apiId, count);
+            if (estimatedValue > 0) {
+                lines.add(estimatedValueLine(estimatedValue, count));
+            }
         }
     }
 
@@ -119,8 +132,26 @@ public class ItemPriceTooltipListener extends AbstractListener {
     }
 
     private static Component priceLine(String label, Double price, int count) {
+        return priceLine(label, price, count, PRICE_COLOR);
+    }
+
+    private static Component priceLine(String label, Double price, int count, ChatFormatting priceColor) {
         MutableComponent line = Component.literal(label + " ").withStyle(LABEL_COLOR);
-        return line.append(formatPrice(price, count));
+        return line.append(formatPrice(price, count, priceColor));
+    }
+
+    /**
+     * NPC Sell 行配色：
+     * 有 Bazaar Sell Price / Lowest BIN 参考价时，
+     * NPC 回收价低于参考价用灰色（卖给 NPC 不划算），不低于参考价用红色（直接卖给 NPC 更好）；
+     * 没有参考价时用正常的深青色。
+     */
+    private static Component npcSellLine(Double npcSellPrice, int count, Double marketPrice) {
+        ChatFormatting priceColor = PRICE_COLOR;
+        if (marketPrice != null && marketPrice > 0) {
+            priceColor = npcSellPrice < marketPrice ? ChatFormatting.GRAY : ChatFormatting.RED;
+        }
+        return priceLine("NPC Sell Price:", npcSellPrice, count, priceColor);
     }
 
     private static Component estimatedValueLine(double total, int count) {
@@ -131,16 +162,16 @@ public class ItemPriceTooltipListener extends AbstractListener {
     /**
      * 和 Skyblocker 的 ItemTooltip#getCoinsMessage 保持一样：数量大于 1 时显示总价和单价。
      */
-    private static Component formatPrice(Double price, int count) {
+    private static Component formatPrice(Double price, int count, ChatFormatting priceColor) {
         if (price == null || price <= 0) {
             return Component.literal("No data").withStyle(ChatFormatting.RED);
         }
 
         if (count <= 1) {
-            return Component.literal(format(price) + " Coins").withStyle(PRICE_COLOR);
+            return Component.literal(format(price) + " Coins").withStyle(priceColor);
         }
 
-        return Component.literal(format(price * count) + " Coins ").withStyle(PRICE_COLOR)
+        return Component.literal(format(price * count) + " Coins ").withStyle(priceColor)
                 .append(Component.literal("(" + format(price) + " each)").withStyle(ChatFormatting.GRAY));
     }
 

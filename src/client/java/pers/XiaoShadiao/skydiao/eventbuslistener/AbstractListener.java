@@ -7,6 +7,7 @@ import pers.XiaoShadiao.skydiao.appendage.eventbuslistener.EditingPListListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bilibili.BLiveReqMusicListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bossbar.dungeon.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.dungeon.*;
+import pers.XiaoShadiao.skydiao.eventbuslistener.diana.DianaHelperListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingBigMobRenderListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingHotSpotListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.LotusAtollHelper;
@@ -45,9 +46,12 @@ public abstract class  AbstractListener extends Thread {
     public static final AutoClickerListener autoClickerListener = new AutoClickerListener();
     public static final GalateaShulkerESPListener galateaShulkerESPListener = new GalateaShulkerESPListener();
     public static final MineshaftHelperListener mineshaftHelperListener = new MineshaftHelperListener();
+    public static final CorpseProfitListener corpseProfitListener = new CorpseProfitListener();
     public static final RiftAutoDanceRoomListener riftAutoDanceRoomListener = new RiftAutoDanceRoomListener();
     public static final TooltipScrollController tooltipScrollController = new TooltipScrollController();
     public static final ItemPriceTooltipListener itemPriceTooltipListener = new ItemPriceTooltipListener();
+    public static final RareDropListener rareDropListener = new RareDropListener();
+    public static final RareDropChatListener rareDropChatListener = new RareDropChatListener();
     public static final MuseumTooltipListener museumTooltipListener = new MuseumTooltipListener();
     public static final RiftTimeGunRightClickHolderListener riftTimeGunRightClickHolderListener = new RiftTimeGunRightClickHolderListener();
     public static final ResurrectionItemListener resurrectionItemListener = new ResurrectionItemListener();
@@ -126,6 +130,7 @@ public abstract class  AbstractListener extends Thread {
     public static final BlockOverlayListener blockOverlayListener = new BlockOverlayListener();
     public static final QuickNavListener quickNavListener = new QuickNavListener();
     public static final ContainerStoragePreviewListener containerStoragePreviewListener = new ContainerStoragePreviewListener();
+    public static final AccessoryTooltipListener accessoryTooltipListener = new AccessoryTooltipListener();
     public static final EtherwarpPreviewerListener etherwarpPreviewerListener = new EtherwarpPreviewerListener();
     public static final AutoCombineEnchantbookListener autoCombineEnchantbookListener = new AutoCombineEnchantbookListener();
     public static final SyncScreenListener syncScreenListener = new SyncScreenListener();
@@ -134,6 +139,8 @@ public abstract class  AbstractListener extends Thread {
     public static final NPCTrackerListener npcTrackerListener = new NPCTrackerListener();
     public static final F7九宫格射箭 f7九宫格射箭 = new F7九宫格射箭();
     public static final XiaoShadiaoIslandCosmetic xiaoShadiaoIslandCosmetic = new XiaoShadiaoIslandCosmetic();
+    public static final DianaHelperListener dianaHelperListener = new DianaHelperListener();
+    public static final FastWarpListener fastWarpListener = new FastWarpListener();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();

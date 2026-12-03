@@ -36,7 +36,7 @@ public class AutoUpdater {
         modsFolder = FabricLoader.getInstance() instanceof net.fabricmc.loader.FabricLoader impl ? impl.getModsDirectory() : new File(ToolList.mc.gameDirectory, "mods");
     }
 
-    private static CountDownLatch locker = new CountDownLatch(1);
+    private static final CountDownLatch locker = new CountDownLatch(1);
 
     private static boolean passedUpdateTip;
     public static final File updaterEXE = new File(ToolList.mc.gameDirectory, "xsdhhup.exe");
@@ -136,7 +136,8 @@ public class AutoUpdater {
                             false
                     );
                     log.info(up);
-                    if(jo != null && !SkyDiaoModClient.VERSION.equals(jo.get("v").getAsString())) {
+                    handleOtherData(jo);
+                    if(!SkyDiaoModClient.VERSION.equals(jo.get("v").getAsString())) {
                         up = download(
                                 up,
                                 StreamSupport.stream(jo.getAsJsonObject("files").getAsJsonObject("updater_v2").getAsJsonArray("ul").spliterator(), false).map(JsonElement::getAsString).toArray(String[]::new),
@@ -146,8 +147,6 @@ public class AutoUpdater {
                         log.info("似乎没有更新可用!");
                         up = new AutoUpdater(up.URL,up.newVer,true);
                     };
-
-                    handleOtherData(jo);
 
                     return up;
                 } catch(Exception e) {

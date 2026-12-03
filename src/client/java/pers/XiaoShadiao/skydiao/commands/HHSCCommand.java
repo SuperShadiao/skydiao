@@ -20,10 +20,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -303,6 +300,20 @@ public class HHSCCommand extends SkydiaoCommand {
         for (Entity entity : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(5, 5, 5))) {
             context.getSource().sendFeedback(Component.literal("§a[小沙雕] §f- §e" + entity.getName().getString() + " (" + entity.getId() + ")")
                     .withStyle(Style.EMPTY.withClickEvent(new ClickEvent.SuggestCommand("/hhsc dumpentitynbt " + entity.getId())).withHoverEvent(new HoverEvent.ShowText(Component.literal("§a点击复制其NBT")))));
+            if(entity instanceof Display) {
+                switch (entity) {
+                    case Display.BlockDisplay blockDisplay -> {
+                        context.getSource().sendFeedback(Component.literal("§a[小沙雕] §f  - §e" + blockDisplay.getBlockState()));
+                    }
+                    case Display.ItemDisplay itemDisplay -> {
+                        context.getSource().sendFeedback(Component.literal("§a[小沙雕] §f  - §e" + itemDisplay.getItemStack()));
+                    }
+                    case Display.TextDisplay textDisplay -> {
+                        context.getSource().sendFeedback(Component.literal("§a[小沙雕] §f  - §e" + textDisplay.getText()));
+                    }
+                    default -> {}
+                }
+            }
         }
         return 0;
     }

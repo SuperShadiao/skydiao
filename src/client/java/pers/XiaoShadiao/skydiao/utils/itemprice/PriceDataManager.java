@@ -1,5 +1,6 @@
 package pers.XiaoShadiao.skydiao.utils.itemprice;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -22,7 +23,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 价格数据管理：从 skb.xiaoshadiao.club 拉取 Bazaar / Lowest BIN / 1、3 天均价。
+ * 价格数据管理：从 skb.xiaoshadiao.club 拉取 Bazaar / Lowest BIN / 1、3 天均价，
+ * 并从 Hypixel 官方 items 资源拉取 NPC 回收价（无需 API key）。
  *
  * <p>数据在后台线程定时刷新，tooltip 渲染时只做内存查表，不要在这里的 getter 里发请求。</p>
  */
@@ -35,9 +37,11 @@ public final class PriceDataManager {
     private static final String LOWEST_BINS_URL = BASE_URL + "/api/auctions/lowestbins";
     private static final String AVERAGE_1D_URL = BASE_URL + "/api/auctions/lowestbins/average?days=1";
     private static final String AVERAGE_3D_URL = BASE_URL + "/api/auctions/lowestbins/average?days=3";
+    private static final String NPC_SELL_URL = "https://api.hypixel.net/v2/resources/skyblock/items";
 
     private static final long BAZAAR_INTERVAL_MS = 60_000L;
     private static final long AUCTION_INTERVAL_MS = 600_000L;
+    private static final long NPC_SELL_INTERVAL_MS = 600_000L;
     private static final Duration CONNECT_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(3);
 
@@ -59,6 +63,10 @@ public final class PriceDataManager {
     private static volatile Map<String, Double> average1Day = Map.of();
     private static volatile Map<String, Double> average3Day = Map.of();
     private static volatile long averageUpdatedAt;
+
+    /** Hypixel 官方 items 资源里的 NPC 回收价，按 Skyblock item id 索引 */
+    private static volatile Map<String, Double> npcSellPrices = Map.of();
+    private static volatile long npcSellUpdatedAt;
 
     private static ScheduledExecutorService executor;
 
@@ -97,6 +105,9 @@ public final class PriceDataManager {
         executor.scheduleWithFixedDelay(
                 () -> runSafely(PriceDataManager::refreshAuctions),
                 AUCTION_INTERVAL_MS, AUCTION_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        executor.scheduleWithFixedDelay(
+                () -> runSafely(PriceDataManager::refreshNpcSellPrices),
+                NPC_SELL_INTERVAL_MS, NPC_SELL_INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
     // ------------------------------------------------------------------
@@ -121,6 +132,11 @@ public final class PriceDataManager {
     public static Double getAverage3Day(String apiId) {
         if (apiId == null || apiId.isEmpty()) return null;
         return average3Day.get(apiId);
+    }
+
+    public static Double getNpcSellPrice(String apiId) {
+        if (apiId == null || apiId.isEmpty()) return null;
+        return npcSellPrices.get(apiId);
     }
 
     /**
@@ -185,6 +201,10 @@ public final class PriceDataManager {
         return averageUpdatedAt;
     }
 
+    public static long getNpcSellUpdatedAt() {
+        return npcSellUpdatedAt;
+    }
+
     // ------------------------------------------------------------------
     // 刷新
     // ------------------------------------------------------------------
@@ -192,6 +212,7 @@ public final class PriceDataManager {
     private static void refreshAll() {
         refreshBazaar();
         refreshAuctions();
+        refreshNpcSellPrices();
     }
 
     private static void refreshBazaar() {
@@ -276,6 +297,47 @@ public final class PriceDataManager {
 
         if (firstLoad) {
             LOGGER.info("Lowest BIN 已加载: {} 个物品", parsed.size());
+        }
+    }
+
+    /**
+     * Hypixel 官方 items 资源自带 npc_sell_price；该接口不需要 API key。
+     */
+    private static void refreshNpcSellPrices() {
+        JsonObject root = getJson(NPC_SELL_URL);
+        if (root == null) return;
+
+        JsonArray array = root.getAsJsonArray("items");
+        if (array == null) {
+            LOGGER.warn("Hypixel items 响应缺少 items 字段");
+            return;
+        }
+
+        Map<String, Double> parsed = new HashMap<>();
+        for (JsonElement element : array) {
+            if (!element.isJsonObject()) continue;
+            JsonObject object = element.getAsJsonObject();
+            String id = stringOr(object, "id", "");
+            if (id.isEmpty()) continue;
+
+            JsonElement priceElement = object.get("npc_sell_price");
+            if (priceElement == null || priceElement.isJsonNull()) continue;
+            try {
+                double price = priceElement.getAsDouble();
+                if (price > 0) {
+                    parsed.put(id, price);
+                }
+            } catch (Exception ignored) {
+                // 忽略单条脏数据
+            }
+        }
+
+        boolean firstLoad = npcSellPrices.isEmpty();
+        npcSellPrices = Map.copyOf(parsed);
+        npcSellUpdatedAt = System.currentTimeMillis();
+
+        if (firstLoad) {
+            LOGGER.info("NPC 回收价已加载: {} 个物品", parsed.size());
         }
     }
 

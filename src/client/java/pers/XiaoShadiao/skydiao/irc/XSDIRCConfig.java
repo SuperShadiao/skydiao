@@ -19,6 +19,7 @@ import pers.XiaoShadiao.skydiao.utils.OnlinePlayerList;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.i18n.CrowdinI18nManager;
+import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.MinecraftLogin;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.XSDSafeSession;
 import pers.XiaoShadiao.skydiao.utils.musicplayer.MusicInfo;
 import pers.XiaoShadiao.skydiao.utils.musicplayer.MusicListManager;
@@ -45,8 +46,10 @@ public class XSDIRCConfig implements IIRCConfig {
     @Override
     public Consumer<UUID> getAuthConsumer() {
         return uuid -> {
-            if(ToolList.mc.getUser() instanceof XSDSafeSession xdsafeSession) {
-                xdsafeSession.checkTokenVaild(uuid).join();
+            if(ToolList.mc.getUser() instanceof XSDSafeSession xsdsafeSession) {
+                if(!xsdsafeSession.checkTokenVaild(uuid).join()) {
+                    MinecraftLogin.checkSessionExpiredAndLogin();
+                }
             }
         };
     }

@@ -27,7 +27,8 @@ public class OVOOA2 extends MusicPlatform {
         System.out.println(result);
 
         MusicInfo mi = new MusicInfo();
-        JsonObject joo = JsonParser.parseString(result).getAsJsonObject().getAsJsonObject("data");
+        JsonObject resultJson = JsonParser.parseString(result).getAsJsonObject();
+        JsonObject joo = resultJson.get("data").isJsonArray() ? resultJson.getAsJsonArray("data").get(0).getAsJsonObject() : resultJson.getAsJsonObject("data");
 
         mi.name = joo.get("name").getAsString();
         mi.singer = Collections.list(new Enumeration<JsonElement>() {
@@ -62,7 +63,8 @@ public class OVOOA2 extends MusicPlatform {
         System.out.println(result);
 
         MusicInfo mi = new MusicInfo();
-        JsonObject joo = JsonParser.parseString(result).getAsJsonObject().getAsJsonArray("data").get(0).getAsJsonObject();
+        JsonObject resultJson = JsonParser.parseString(result).getAsJsonObject();
+        JsonObject joo = resultJson.get("data").getAsJsonObject().getAsJsonArray("items").get(0).getAsJsonObject();
 
         mi.name = joo.get("name").getAsString();
         mi.singer = Collections.list(new Enumeration<JsonElement>() {

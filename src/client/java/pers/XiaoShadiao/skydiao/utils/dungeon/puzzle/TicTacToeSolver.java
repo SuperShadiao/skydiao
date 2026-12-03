@@ -8,9 +8,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MapItem;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
+import pers.XiaoShadiao.skydiao.hud.StarRailNotification;
+import pers.XiaoShadiao.skydiao.hud.XSDHUD;
+import pers.XiaoShadiao.skydiao.utils.ToolList;
+import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonMapUtils;
 import pers.XiaoShadiao.skydiao.utils.dungeon.RoomMatcher;
 import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
@@ -33,7 +38,16 @@ public final class TicTacToeSolver extends DungeonPuzzleSolver {
     /** 地图中心像素在地图数组里的下标（64, 64）。 */
     private static final int MIDDLE_PIXEL = 64 + (64 << 7);
 
+    private static final String DEAD_MESSAGE =
+            "当前井字棋已无解, 请使用Architect's First Draft重置井字棋!";
+
     private BlockPos nextMove;
+    /** 死局在每次进入房间、每次棋盘变动时提示一次。 */
+    private boolean announcedDead;
+    /** 上一 tick 玩家是否还在这个房间里。 */
+    private boolean inRoom;
+    /** 上一次判定时的棋盘，用于检测棋盘变动。 */
+    private String lastBoardKey;
 
     public TicTacToeSolver() {
         super("tic-tac-toe-1");
@@ -43,6 +57,12 @@ public final class TicTacToeSolver extends DungeonPuzzleSolver {
     public void tick(Minecraft mc, RoomMatcher.Match room) {
         nextMove = null;
         if (mc.level == null || mc.player == null) return;
+
+        // 只有真正在房间里才计算；离开后再次进入时，死局提示会重新弹一次
+        boolean inside = isInsideRoom(mc, room);
+        if (inside && !inRoom) announcedDead = false;
+        inRoom = inside;
+        if (!inside) return;
 
         // 和 Skyblocker 一样在玩家周围 21 格内找地图画框
         AABB searchBox = new AABB(
@@ -76,9 +96,83 @@ public final class TicTacToeSolver extends DungeonPuzzleSolver {
             else if (color == O_COLOR) board[row][column] = 'O';
         }
 
+        // 棋盘发生变动（落子/重置）时，允许重新提示一次死局
+        String boardKey = boardKey(board);
+        if (!boardKey.equals(lastBoardKey)) {
+            announcedDead = false;
+            lastBoardKey = boardKey;
+        }
+
+        // 玩家是后手的 O；如果 AI（X）已经可以强制获胜，就没必要再显示下一步了
+        if (isDead(board)) {
+            if (!announcedDead) {
+                announcedDead = true;
+                announceDead();
+            }
+            return;
+        }
+        announcedDead = false;
+
         BoardIndex best = bestMove(board);
         if (best == null) return;
         nextMove = room.relativeToActual(new BlockPos(8, 72 - best.row(), 17 - best.column()));
+    }
+
+    private static String boardKey(char[][] board) {
+        StringBuilder builder = new StringBuilder(9);
+        for (char[] row : board) {
+            for (char cell : row) builder.append(cell == '\0' ? '.' : cell);
+        }
+        return builder.toString();
+    }
+
+    /** 玩家是否在这个房间的占地范围内（离开房间再回来算一次新的进入）。 */
+    private static boolean isInsideRoom(Minecraft mc, RoomMatcher.Match room) {
+        BlockPos relative = room.actualToRelative(mc.player.blockPosition());
+        return relative.getX() >= 0 && relative.getX() < room.cellsX() * DungeonMapUtils.ROOM_PITCH
+                && relative.getZ() >= 0 && relative.getZ() < room.cellsZ() * DungeonMapUtils.ROOM_PITCH;
+    }
+
+    private static void announceDead() {
+        ToolList.printChatMessage(Component.literal("§a[小沙雕] §c" + DEAD_MESSAGE));
+        XSDHUD.starRailNotification.updateMessage(DEAD_MESSAGE, StarRailNotification.Type.warning);
+    }
+
+    /** AI（X）是否已经能强制获胜；平局不算死局。 */
+    private static boolean isDead(char[][] board) {
+        return forcedOutcome(board, false) == 1;
+    }
+
+    /** 在双方最优走法下 X 的结果：1 = X 必胜，0 = 平局，-1 = O 必胜。 */
+    private static int forcedOutcome(char[][] board, boolean xTurn) {
+        int score = getScore(board);
+        if (score == -10) return 1;
+        if (score == 10) return -1;
+        if (!hasMovesAvailable(board)) return 0;
+
+        if (xTurn) {
+            int best = -2;
+            for (int row = 0; row < 3; row++) {
+                for (int column = 0; column < 3; column++) {
+                    if (board[row][column] != '\0') continue;
+                    board[row][column] = 'X';
+                    best = Math.max(best, forcedOutcome(board, false));
+                    board[row][column] = '\0';
+                }
+            }
+            return best;
+        }
+
+        int best = 2;
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                if (board[row][column] != '\0') continue;
+                board[row][column] = 'O';
+                best = Math.min(best, forcedOutcome(board, true));
+                board[row][column] = '\0';
+            }
+        }
+        return best;
     }
 
     @Override
@@ -97,6 +191,9 @@ public final class TicTacToeSolver extends DungeonPuzzleSolver {
     @Override
     public void reset() {
         nextMove = null;
+        announcedDead = false;
+        inRoom = false;
+        lastBoardKey = null;
     }
 
     private static MapItemSavedData mapData(ClientLevel level, ItemStack stack) {

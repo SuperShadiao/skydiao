@@ -48,9 +48,11 @@ public final class Mp4Audio implements AutoCloseable {
     private Thread thread;
 
     // 仅音频线程访问
-    private long audioDecodedEndMicros;
+    private volatile long audioDecodedEndMicros;
     private long lastResyncCheckNanos;
     private long bytesPerSecond;
+    private volatile long durationMicros;
+    private volatile boolean finished;
 
     public Mp4Audio(Path path, boolean loop) {
         this(path, loop, null, null, null);
@@ -86,6 +88,7 @@ public final class Mp4Audio implements AutoCloseable {
                 return;
             }
             bytesPerSecond = (long) sampleRate * channels * 2;
+            durationMicros = Math.max(0L, decoder.durationMicros());
 
             output = new OpenAlAudioDevice(sampleRate, channels);
             output.setVolume(appliedVolume);
@@ -163,6 +166,7 @@ public final class Mp4Audio implements AutoCloseable {
 
                 if (bytes == NativeAudioDecoder.EOF) {
                     if (!loop) {
+                        finished = true;
                         break;
                     }
                     // 音频先结束时不自己进入下一轮，等视频循环后发 seek(0) 再同步重启
@@ -206,6 +210,7 @@ public final class Mp4Audio implements AutoCloseable {
             ToolList.getInstance().log.error("MP4 音频解码失败: " + path);
             ToolList.getInstance().log.catching(t);
         } finally {
+            finished = true;
             ready.countDown();
             if (buffer != null) {
                 MemoryUtil.memFree(buffer);
@@ -317,6 +322,28 @@ public final class Mp4Audio implements AutoCloseable {
 
     public boolean isFailed() {
         return failed;
+    }
+
+    /**
+     * 当前解码到的媒体位置（毫秒），用于进度显示。
+     */
+    public long positionMillis() {
+        return Math.max(0L, audioDecodedEndMicros) / 1000L;
+    }
+
+    /**
+     * 音频总时长（毫秒）。
+     */
+    public long durationMillis() {
+        return Math.max(0L, durationMicros) / 1000L;
+    }
+
+    public boolean isFinished() {
+        return finished;
+    }
+
+    public boolean isClosed() {
+        return closed.get();
     }
 
     /**

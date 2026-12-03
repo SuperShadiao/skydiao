@@ -22,6 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.system.MemoryUtil;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.video.Mp4Audio;
+import pers.XiaoShadiao.skydiao.utils.video.NativeAudioDecoder;
 import pers.XiaoShadiao.skydiao.utils.video.NativeVideoDecoder;
 
 import java.nio.ByteBuffer;
@@ -40,7 +41,7 @@ import java.util.function.BiConsumer;
 public final class Mp4Video implements AutoCloseable {
 
     private static final int BLACK = 0xFF000000;
-    private static final long SOUND_ACTIVE_TIMEOUT_NANOS = 1_000_000_000L;
+    private static final long PLAYBACK_ACTIVE_TIMEOUT_NANOS = 1_000_000_000L;
     private static final AtomicLong NEXT_ID = new AtomicLong(1L);
 
     private final Identifier textureId;
@@ -57,13 +58,15 @@ public final class Mp4Video implements AutoCloseable {
     private volatile int width;
     private volatile int height;
     private volatile long durationMicros;
-    private volatile float volume = 1.0F;
+    // 默认音量与点歌台 xsdmusicvolume=100 一致（-15 dB），距离模式再在此基础上乘系数
+    private volatile float volume = 0.1778F;
     private volatile float lastAppliedVolume = Float.NaN;
     private volatile Vec3 distanceCenter;
     private volatile int distanceMaxDistance;
     private volatile long lastRenderNanos;
-    private volatile long lastSoundKeepAliveNanos;
+    private volatile long lastPlaybackKeepAliveNanos;
     private volatile long currentTimestampMicros;
+    private volatile long lastFrameSwapNanos;
 
     private ByteBuffer front;
     private ByteBuffer back;
@@ -89,6 +92,7 @@ public final class Mp4Video implements AutoCloseable {
 
         if (!NativeVideoDecoder.isAvailable()) {
             failed = true;
+            ToolList.getInstance().log.error("MP4 视频解码器不可用: " + path);
             return;
         }
 
@@ -103,6 +107,9 @@ public final class Mp4Video implements AutoCloseable {
         try {
             if (!decoder.open(path)) {
                 failed = true;
+                String reason = NativeVideoDecoder.lastError();
+                ToolList.getInstance().log.error("MP4 视频打开失败: " + path
+                        + (reason == null ? "" : "，原因: " + reason));
                 return;
             }
 
@@ -110,6 +117,8 @@ public final class Mp4Video implements AutoCloseable {
             int videoHeight = decoder.height();
             if (videoWidth <= 0 || videoHeight <= 0) {
                 failed = true;
+                ToolList.getInstance().log.error("MP4 视频尺寸无效: " + path
+                        + " (" + videoWidth + "x" + videoHeight + ")");
                 return;
             }
 
@@ -122,25 +131,57 @@ public final class Mp4Video implements AutoCloseable {
             }
             ready = true;
 
-            // 视频打开成功后才启动音频，避免视频不支持（如缺少 H.264 解码器）时出现只有声音没有画面的情况
-            if (audioEnabled && !closed.get()) {
+            // 视频打开成功后才启动音频，避免视频不支持时出现只有声音没有画面的情况
+            if (audioEnabled && NativeAudioDecoder.isAvailable() && !closed.get()) {
                 audio = new Mp4Audio(
                         path, loop,
-                        this::isSoundActive,
-                        () -> currentTimestampMicros,
+                        this::isPlaybackActive,
+                        this::estimatedMediaTimeMicros,
                         firstFrameReady);
                 updateAudioVolume();
             }
 
             long firstTimestamp = -1L;
             long clockStart = 0L;
+            long skipToMicros = -1L;
+            boolean paused = false;
 
             while (!closed.get()) {
+                // 没有 render 也没有 keepPlaybackAlive() 时完全停止解码；
+                // 播放时间仍按墙钟推进，恢复时直接跳到当前时间（跳帧 + 跳音频）。
+                if (!isPlaybackActive()) {
+                    paused = true;
+                    LockSupport.parkNanos(50_000_000L);
+                    continue;
+                }
+
+                if (paused) {
+                    paused = false;
+                    long target = estimatedMediaTimeMicros();
+                    if (!loop && durationMicros > 0L && target >= durationMicros) {
+                        break;
+                    }
+                    if (target > 0L && !decoder.seek(target)) {
+                        failed = true;
+                        String reason = NativeVideoDecoder.lastError();
+                        ToolList.getInstance().log.error("MP4 视频恢复播放时 seek 失败: " + path
+                                + "，目标 " + target + "us"
+                                + (reason == null ? "" : "，原因: " + reason));
+                        break;
+                    }
+                    skipToMicros = target;
+                    firstTimestamp = -1L;
+                    clockStart = 0L;
+                    currentTimestampMicros = target;
+                    lastFrameSwapNanos = System.nanoTime();
+                }
+
                 long timestamp = decoder.decode(back);
 
                 if (timestamp == NativeVideoDecoder.FORMAT_CHANGED) {
                     if (!resizeBuffers(decoder)) {
                         failed = true;
+                        ToolList.getInstance().log.error("MP4 视频分辨率切换失败: " + path);
                         break;
                     }
                     continue;
@@ -152,11 +193,16 @@ public final class Mp4Video implements AutoCloseable {
                     }
                     // 先把视频时间归零，再通知音频，避免音频读到上一轮结尾的时间戳
                     currentTimestampMicros = 0L;
+                    lastFrameSwapNanos = System.nanoTime();
+                    skipToMicros = -1L;
                     if (audio != null) {
                         audio.requestSeek(0L);
                     }
                     if (!decoder.seek(0L)) {
                         failed = true;
+                        String reason = NativeVideoDecoder.lastError();
+                        ToolList.getInstance().log.error("MP4 视频循环时 seek 到 0 失败: " + path
+                                + (reason == null ? "" : "，原因: " + reason));
                         break;
                     }
                     firstTimestamp = -1L;
@@ -165,8 +211,18 @@ public final class Mp4Video implements AutoCloseable {
 
                 if (timestamp < 0L) {
                     failed = true;
+                    String reason = NativeVideoDecoder.lastError();
+                    ToolList.getInstance().log.error("MP4 视频解码失败: " + path
+                            + "，返回码 " + timestamp
+                            + (reason == null ? "" : "，原因: " + reason));
                     break;
                 }
+
+                // seek 之后关键帧可能落在目标之前，跳过这些帧直接追到目标时间
+                if (skipToMicros >= 0L && timestamp < skipToMicros) {
+                    continue;
+                }
+                skipToMicros = -1L;
 
                 if (firstTimestamp < 0L) {
                     firstTimestamp = timestamp;
@@ -191,6 +247,7 @@ public final class Mp4Video implements AutoCloseable {
                     back = swap;
                     frameReady = true;
                     currentTimestampMicros = timestamp;
+                    lastFrameSwapNanos = System.nanoTime();
                     firstFrameReady.countDown();
                 }
             }
@@ -504,11 +561,12 @@ public final class Mp4Video implements AutoCloseable {
     }
 
     /**
-     * 每 tick 调用可让声音保持播放。
-     * 用于窗口最小化、0~1fps 导致 render 调用间隔超过 1 秒的情况；tick 不受渲染帧率影响。
+     * 每 tick 调用表示播放仍在继续：视频和音频按墙钟推进。
+     * 如果一段时间没有调用（也没有 render），解码会完全暂停；
+     * 恢复调用后直接跳到当前时间，跳过中间的视频帧和音频。
      */
-    public void keepPlaySound() {
-        lastSoundKeepAliveNanos = System.nanoTime();
+    public void keepPlaybackAlive() {
+        lastPlaybackKeepAliveNanos = System.nanoTime();
         updateAudioVolume();
     }
 
@@ -553,16 +611,41 @@ public final class Mp4Video implements AutoCloseable {
     }
 
     /**
-     * 最近 1 秒内调用过渲染方法，或调用过 keepPlaySound()，都算声音活跃。
+     * 最近 1 秒内调用过渲染方法，或调用过 keepPlaybackAlive()，都算播放活跃。
      */
-    private boolean isSoundActive() {
+    private boolean isPlaybackActive() {
         long now = System.nanoTime();
         long lastRender = lastRenderNanos;
-        if (lastRender != 0L && now - lastRender <= SOUND_ACTIVE_TIMEOUT_NANOS) {
+        if (lastRender != 0L && now - lastRender <= PLAYBACK_ACTIVE_TIMEOUT_NANOS) {
             return true;
         }
-        long lastKeepAlive = lastSoundKeepAliveNanos;
-        return lastKeepAlive != 0L && now - lastKeepAlive <= SOUND_ACTIVE_TIMEOUT_NANOS;
+        long lastKeepAlive = lastPlaybackKeepAliveNanos;
+        return lastKeepAlive != 0L && now - lastKeepAlive <= PLAYBACK_ACTIVE_TIMEOUT_NANOS;
+    }
+
+    /**
+     * 估算当前应播放到的媒体时间：最后解出的帧时间 + 距离该帧交换过去的墙钟时间。
+     * 暂停期间 currentTimestampMicros 不再前进，但这里会继续增长，用于恢复时跳帧。
+     */
+    private long estimatedMediaTimeMicros() {
+        long timestamp = currentTimestampMicros;
+        long lastSwap = lastFrameSwapNanos;
+        if (lastSwap == 0L) {
+            return Math.max(0L, timestamp);
+        }
+
+        long elapsed = Math.max(0L, (System.nanoTime() - lastSwap) / 1000L);
+        long estimated = timestamp + elapsed;
+
+        long duration = durationMicros;
+        if (duration > 0L) {
+            if (loop) {
+                estimated %= duration;
+            } else if (estimated > duration) {
+                estimated = duration;
+            }
+        }
+        return Math.max(0L, estimated);
     }
 
     private double distanceVolumeFactor() {

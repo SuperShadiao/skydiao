@@ -54,7 +54,7 @@ public class PlayerThread {
         clearQueue();
         playQueue.add(mi);
         try {
-            current.getPlayer().stop();
+            current.stop();
         } catch(Exception e) {}
         startPlay();
     }
@@ -69,7 +69,7 @@ public class PlayerThread {
         ConfigManager.musicplayer.setValue(false);
         playing = false;
         try {
-            current.getPlayer().stop();
+            current.stop();
         } catch(Exception e) {}
         destoryCurrent();
     }
@@ -215,16 +215,20 @@ public class PlayerThread {
 
     public static void play(String idOrHash, String musicInfo, File music, File lyric, MusicStatus ms, MusicInfo mi) {
         try {
-            current.getPlayer().stop();
-            current.getPlayer().close();
+            if (current != null) {
+                current.stop();
+                current.close();
+            }
         } catch (Exception ignored) {
         } finally {
+            // 清掉切歌时残留的中断标志，避免影响下一首歌的音频等待
+            Thread.interrupted();
 
             String musicInfo1 = musicInfo;
             musicInfo1 = musicInfo1.length() > 20 ? musicInfo1.substring(0, 20) + "..." : musicInfo1;
             try {
                 current = ms == null ? new MusicStatus(music, lyric, mi) : ms;
-                current.getPlayer().play();
+                current.play();
             } catch (Throwable e) {
                 if(!mi.canPlay()) {
                     MusicListManager.addFixQueue(mi);

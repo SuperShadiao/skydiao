@@ -110,8 +110,8 @@ public class MusicPlayerScreen extends Screen {
         super.extractRenderState(guiGraphics, i, j, f);
 
         if(PlayerThread.current != null) {
-            double time = PlayerThread.current.getPlayer().currentPlayTime();
-            double az = PlayerThread.current.getPlayer().getMusicStatus().getLength();
+            double time = PlayerThread.current.currentPlayTime();
+            double az = PlayerThread.current.getLength();
 
             guiGraphics.fill(0, height - 3, (int) (width * time * 1000d / az), height, Color.GREEN.getRGB());
         }

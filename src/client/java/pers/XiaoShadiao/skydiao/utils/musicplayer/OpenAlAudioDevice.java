@@ -268,7 +268,7 @@ public class OpenAlAudioDevice implements AudioDevice {
             try {
                 Thread.sleep(5);
             } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                // 不重新设置中断标志：抛出时标志已被清除，避免后续等待全部立即失败
                 return 0;
             }
         }

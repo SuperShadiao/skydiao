@@ -6,8 +6,8 @@ import java.nio.ByteBuffer;
 import java.nio.file.Path;
 
 /**
- * Windows Media Foundation 音频解码器的 JNI 封装，输出 16 位交错 PCM。
- * 与视频共用同一个 native DLL。
+ * 音频解码器的 JNI 封装，输出 16 位交错 PCM。
+ * Windows 使用 Media Foundation，Linux/Android 使用 FDK-AAC。
  */
 public final class NativeAudioDecoder implements AutoCloseable {
 
@@ -18,6 +18,7 @@ public final class NativeAudioDecoder implements AutoCloseable {
     private long handle;
 
     public static boolean isAvailable() {
+        // 音频解码已编译进各平台的原生库，原生库能加载即可用
         return NativeVideoDecoder.isAvailable();
     }
 

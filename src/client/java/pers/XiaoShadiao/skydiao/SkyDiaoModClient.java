@@ -21,6 +21,7 @@ import pers.XiaoShadiao.skydiao.irc.XSDIRCConfig;
 import pers.XiaoShadiao.skydiao.keybinds.KeyBindsManager;
 import pers.XiaoShadiao.skydiao.screen.mircosoftaccount.AccountSelectScreen;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
+import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCatalog;
 import pers.XiaoShadiao.skydiao.utils.autoupdater.AutoUpdater;
 import pers.XiaoShadiao.skydiao.utils.autoupdater.ExecuteOfflineThread;
 import pers.XiaoShadiao.skydiao.utils.devdebugger.LocalhostHttpDebugger;
@@ -82,6 +83,7 @@ public class SkyDiaoModClient implements ClientModInitializer {
         PriceDataManager.init();
         MuseumDataManager.init();
         NetworthDataManager.init();
+        AccessoryCatalog.init();
         CustomSounds.initialize();
         if (FabricLoader.getInstance().isModLoaded("roughlyenoughitems")) {
             pers.XiaoShadiao.skydiao.compat.rei.SkydiaoReiPlugin.bootstrap();
