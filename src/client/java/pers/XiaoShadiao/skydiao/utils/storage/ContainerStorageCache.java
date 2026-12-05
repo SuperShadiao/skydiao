@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
 import java.io.ByteArrayInputStream;
@@ -31,7 +31,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,15 +50,10 @@ public final class ContainerStorageCache {
     private static final Pattern BACKPACK_TITLE =
             Pattern.compile("^.+Backpack\\s*(?:✦\\s*)?\\(Slot #(\\d+)\\)$");
 
-    private static final Path CONFIG_DIR = FabricLoader.getInstance()
-            .getConfigDir()
-            .resolve("skydiao/storage-preview");
-
     private final Map<String, CachedPage> pages = new HashMap<>();
     /** 页面 key -> 是否已解锁；没有记录的页面按未知处理（保持可点击）。 */
     private final Map<String, Boolean> availability = new HashMap<>();
-    private String playerId;
-    private String profileId;
+    private final PlayerProfileStore profiles = new PlayerProfileStore("storage-preview");
     private Path loadedFile;
     private volatile boolean loaded;
     private volatile boolean dirty;
@@ -94,7 +88,7 @@ public final class ContainerStorageCache {
         ensureIdentity();
 
         String normalized = newProfileId.toLowerCase(Locale.ROOT);
-        if (normalized.equals(profileId)) {
+        if (normalized.equals(profiles.profileId())) {
             return;
         }
 
@@ -103,16 +97,16 @@ public final class ContainerStorageCache {
             save();
         }
 
-        boolean previousUnknown = profileId == null || "unknown".equals(profileId);
+        boolean previousUnknown = profiles.isUnknownProfile();
         Map<String, CachedPage> previousPages = previousUnknown ? Map.copyOf(pages) : Map.of();
         Map<String, Boolean> previousAvailability =
                 previousUnknown ? Map.copyOf(availability) : Map.of();
 
-        profileId = normalized;
+        profiles.setProfileId(normalized);
         pages.clear();
         availability.clear();
         loaded = false;
-        loadedFile = currentFile();
+        loadedFile = profiles.currentFile();
         dirty = false;
         ensureLoaded();
 
@@ -203,10 +197,7 @@ public final class ContainerStorageCache {
     }
 
     private void ensureIdentity() {
-        String currentPlayer = currentPlayerId();
-        if (!Objects.equals(playerId, currentPlayer)) {
-            playerId = currentPlayer;
-            profileId = null;
+        if (profiles.ensureIdentity()) {
             pages.clear();
             availability.clear();
             loaded = false;
@@ -214,16 +205,8 @@ public final class ContainerStorageCache {
         }
     }
 
-    private static String currentPlayerId() {
-        return ToolList.mc.getUser() == null
-                ? null
-                : ToolList.mc.getUser().getProfileId().toString();
-    }
-
     private Path currentFile() {
-        String player = playerId == null || playerId.isBlank() ? "unknown-player" : playerId;
-        String profile = profileId == null || profileId.isBlank() ? "unknown" : profileId;
-        return CONFIG_DIR.resolve(player).resolve(profile + ".json");
+        return profiles.currentFile();
     }
 
     /**

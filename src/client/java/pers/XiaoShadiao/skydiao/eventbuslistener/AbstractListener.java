@@ -8,10 +8,12 @@ import pers.XiaoShadiao.skydiao.eventbuslistener.bilibili.BLiveReqMusicListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bossbar.dungeon.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.dungeon.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.diana.DianaHelperListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.diana.MythologicalMobESPListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingBigMobRenderListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingHotSpotListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.LotusAtollHelper;
 import pers.XiaoShadiao.skydiao.eventbuslistener.foraging.AutoReelListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.garden.GardenPlotsListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.macro.MacroManagerListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.mining.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.quicknav.QuickNavListener;
@@ -123,6 +125,7 @@ public abstract class  AbstractListener extends Thread {
     public static final ForagingSweepToDynamicSpotListener foragingSweepToDynamicSpotListener = new ForagingSweepToDynamicSpotListener();
     public static final WaypointListener waypointListener = new WaypointListener();
     public static final ItemRarityRenderListener itemRarityRenderListener = new ItemRarityRenderListener();
+    public static final GardenPlotsListener gardenPlotsListener = new GardenPlotsListener();
     public static final MiningAbilitiesReadyListener miningAbilitiesReadyListener = new MiningAbilitiesReadyListener();
     public static final ItemStarCount itemStarCount = new ItemStarCount();
     public static final EnchantedBookPreview enchantedBookPreview = new EnchantedBookPreview();
@@ -140,7 +143,9 @@ public abstract class  AbstractListener extends Thread {
     public static final F7九宫格射箭 f7九宫格射箭 = new F7九宫格射箭();
     public static final XiaoShadiaoIslandCosmetic xiaoShadiaoIslandCosmetic = new XiaoShadiaoIslandCosmetic();
     public static final DianaHelperListener dianaHelperListener = new DianaHelperListener();
+    public static final MythologicalMobESPListener mythologicalMobESPListener = new MythologicalMobESPListener();
     public static final FastWarpListener fastWarpListener = new FastWarpListener();
+    public static final PetLevelRender petLevelRender = new PetLevelRender();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();

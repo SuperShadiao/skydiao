@@ -4,13 +4,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
 import java.nio.charset.StandardCharsets;
@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -43,13 +42,8 @@ public final class AccessoryCollectionCache {
     private static final Pattern BAG_TITLE = Pattern.compile(
             "^(?:\\((\\d+)/(\\d+)\\)\\s*)?Accessory Bag(?:\\s*\\((\\d+)/(\\d+)\\))?$");
 
-    private static final Path CONFIG_DIR = FabricLoader.getInstance()
-            .getConfigDir()
-            .resolve("skydiao/accessory-collection");
-
     private final Map<Integer, Set<String>> pages = new TreeMap<>();
-    private String playerId;
-    private String profileId;
+    private final PlayerProfileStore profiles = new PlayerProfileStore("accessory-collection");
     private Path loadedFile;
     private volatile boolean loaded;
     private volatile boolean dirty;
@@ -68,7 +62,7 @@ public final class AccessoryCollectionCache {
         ensureIdentity();
 
         String normalized = newProfileId.toLowerCase(Locale.ROOT);
-        if (normalized.equals(profileId)) {
+        if (normalized.equals(profiles.profileId())) {
             return;
         }
 
@@ -76,13 +70,13 @@ public final class AccessoryCollectionCache {
             save();
         }
 
-        boolean previousUnknown = profileId == null || "unknown".equals(profileId);
+        boolean previousUnknown = profiles.isUnknownProfile();
         Map<Integer, Set<String>> previousPages = previousUnknown ? copyPages() : Map.of();
 
-        profileId = normalized;
+        profiles.setProfileId(normalized);
         pages.clear();
         loaded = false;
-        loadedFile = currentFile();
+        loadedFile = profiles.currentFile();
         dirty = false;
         ensureLoaded();
 
@@ -180,26 +174,15 @@ public final class AccessoryCollectionCache {
     }
 
     private void ensureIdentity() {
-        String currentPlayer = currentPlayerId();
-        if (!Objects.equals(playerId, currentPlayer)) {
-            playerId = currentPlayer;
-            profileId = null;
+        if (profiles.ensureIdentity()) {
             pages.clear();
             loaded = false;
             loadedFile = null;
         }
     }
 
-    private static String currentPlayerId() {
-        return ToolList.mc.getUser() == null
-                ? null
-                : ToolList.mc.getUser().getProfileId().toString();
-    }
-
     private Path currentFile() {
-        String player = playerId == null || playerId.isBlank() ? "unknown-player" : playerId;
-        String profile = profileId == null || profileId.isBlank() ? "unknown" : profileId;
-        return CONFIG_DIR.resolve(player).resolve(profile + ".json");
+        return profiles.currentFile();
     }
 
     /** 这个存档是否至少扫到过一页；没有数据时不显示 tooltip，避免把全部配件误报为 Missing。 */

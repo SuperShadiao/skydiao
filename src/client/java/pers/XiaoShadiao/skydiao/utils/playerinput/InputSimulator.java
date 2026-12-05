@@ -220,7 +220,7 @@ public class InputSimulator {
     }
 
     public static void consumeDoNothing() {
-        if (!mc.options.keyUse.isDown() && !isMouseRightHolding) {
+        if (!mc.options.keyUse.isDown() && !isMouseRightHolding && mc.player.isUsingItem()) {
             mc.gameMode.releaseUsingItem(mc.player);
         }
 

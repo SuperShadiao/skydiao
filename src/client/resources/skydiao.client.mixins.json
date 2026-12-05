@@ -58,6 +58,7 @@
     "MixinLevelRenderer",
     "MixinLevelRendererAccessor",
     "MixinMinecraftServicesSessionService",
+    "MixinMultiPlayerGameMode",
     "MixinOption",
     "MixinPacketListener",
     "MixinRandomClassCrash",

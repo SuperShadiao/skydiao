@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -75,13 +76,18 @@ public class DianaHelperListener extends AbstractListener {
     private static final double SHARED_WAYPOINT_REMOVE_DISTANCE = 5.0;
     /** 进入 5 格范围后持续多久才移除分享点。 */
     private static final long SHARED_WAYPOINT_NEAR_REMOVE_DELAY_MS = 1000L;
-    /** 分享消息被 Hypixel 限速时的提示文本和重试窗口。 */
-    private static final String RATE_LIMIT_MESSAGE = "Woah slow down, you're doing that too fast!";
-    private static final long RATE_LIMIT_WINDOW_MS = 1000L;
-    private static final int MAX_SHARE_ATTEMPTS = 3;
+    /** 发送消息后等待自己回显的时间，以及最多发送次数。 */
+    private static final long MESSAGE_CONFIRM_WINDOW_MS = 1000L;
+    private static final int MAX_MESSAGE_ATTEMPTS = 3;
+    /** 玩家周围多少格内的点位会被记录，用于死亡时清理。 */
+    private static final double NEARBY_POINT_RADIUS = 6.0;
+    /** 收到死亡消息后延迟多少 tick 清理点位。 */
+    private static final int FAILED_POINT_REMOVE_DELAY_TICKS = 10;
     private static final double RARE_MOB_SHARE_RANGE = 32.0;
     private static final long RARE_MOB_MATCH_WINDOW_MS = 1500L;
     private static final long RARE_MOB_DEDUPE_MS = 10 * 60 * 1000L;
+    /** 追踪自己分享的怪的存活时间，超时后不再等待死亡消息。 */
+    private static final long TRACKED_MOB_EXPIRE_MS = 10 * 60 * 1000L;
 
     private static final Set<String> RARE_DIANA_MOB_NAMES = Set.of(
             "Sphinx", "Minos Inquisitor", "Manticore", "King Minos"
@@ -93,6 +99,10 @@ public class DianaHelperListener extends AbstractListener {
     );
     private static final Pattern DUG_OUT_RARE_MOB_PATTERN = Pattern.compile(
             "You dug out a (Sphinx|Minos Inquisitor|Manticore|King Minos)!"
+    );
+    /** 自己分享的稀有怪死亡通知: [SkyDiao] Mob died | RM<sign> */
+    private static final Pattern MOB_DEATH_PATTERN = Pattern.compile(
+            "\\[SkyDiao] Mob died \\| RM(\\d{6})"
     );
 
     /** Sphinx 问题 -> 正确答案。 */
@@ -154,18 +164,24 @@ public class DianaHelperListener extends AbstractListener {
     private final Map<String, SharedWaypoint> sharedWaypoints = new LinkedHashMap<>();
     /** 已经分享过的实体, 防止实体反复加载时重复发消息。 */
     private final Map<Integer, Long> sharedRareEntities = new HashMap<>();
+    /** 自己分享出去的怪: 实体 id -> 签名, 用于怪死亡时通知队友移除 waypoint。 */
+    private final Map<Integer, TrackedMob> trackedSharedMobs = new HashMap<>();
     private String pendingRareMob;
     private long pendingRareMobAt;
     private WarpTarget activeWarpSuggestion;
     private boolean warpCheckPending;
     /** 本次 warp 判断指定的目标点，null 表示取离玩家最近的点位。 */
     private BlockPos warpCheckTarget;
-    /** 最近一次发送的分享消息，用于触发 Hypixel 限速提示时重发。 */
-    private String pendingShareMessage;
-    private long pendingShareSentAt;
-    private int pendingShareAttempts;
+    /** 最近一次发送的消息，用于 1 秒内没收到自己回显时重发。 */
+    private String pendingTrackedMessage;
+    private String pendingTrackedPayload;
+    private long pendingTrackedSentAt;
+    private int pendingTrackedAttempts;
+    private boolean pendingTrackedConfirmed;
 
     private final List<Guess> activeGuesses = new ArrayList<>();
+    /** 玩家周围 6 格内的点位快照，死亡时用于清理失败点位。 */
+    private final List<BlockPos> nearbyPointsSnapshot = new ArrayList<>();
     private BlockPos lastInteractedBurrow;
     private long lastInteractedBurrowTime;
 
@@ -597,11 +613,14 @@ public class DianaHelperListener extends AbstractListener {
             return;
         }
         sharedRareEntities.put(entity.getId(), now);
+        String signText = Sign.format(sign);
+        // 记录签名，稍后怪死亡时用同 sign 通知队友移除 waypoint
+        trackedSharedMobs.put(entity.getId(), new TrackedMob(entity, signText, now));
         String message = "/pc [SkyDiao] Diana " + pos.getX() + " " + pos.getY() + " " + pos.getZ()
-                + " | " + mobName + " | SDS" + Sign.format(sign);
+                + " | " + mobName + " | SDS" + signText;
         int delay = Math.max(0, Math.min(1000, ConfigManager.dianaShareDelay.getValue()));
         if (delay <= 0) {
-            sendShareMessage(message);
+            sendTrackedMessage(message);
         } else {
             ToolList.addThreadedTask(() -> {
                 try {
@@ -610,7 +629,7 @@ public class DianaHelperListener extends AbstractListener {
                     Thread.currentThread().interrupt();
                     return;
                 }
-                mc.execute(() -> sendShareMessage(message));
+                mc.execute(() -> sendTrackedMessage(message));
             }, null);
         }
         logger.debug("[Diana] 分享稀有怪 {} @{}", mobName, pos);
@@ -740,7 +759,7 @@ public class DianaHelperListener extends AbstractListener {
             return;
         }
         sharedWaypoints.put(x + "," + y + "," + z + "|" + mobName,
-                new SharedWaypoint(pos, mobName, displayName, System.currentTimeMillis()));
+                new SharedWaypoint(pos, mobName, displayName, matcher.group(6), System.currentTimeMillis()));
         logger.debug("[Diana] 收到 {} 分享的稀有怪 {} @{}", displayName, mobName, pos);
         notifyChat("§a[小沙雕] §e" + displayName + "§a发现了§d" + mobName + "!");
         XSDHUD.bigTitle.updateTitleMsg("§e" + displayName + "§a发现了§d" + mobName + "§a!", 3000);
@@ -761,29 +780,139 @@ public class DianaHelperListener extends AbstractListener {
         return serverId == null || serverId.isEmpty() ? null : serverId;
     }
 
-    private void sendShareMessage(String message) {
-        pendingShareMessage = message;
-        pendingShareSentAt = System.currentTimeMillis();
-        pendingShareAttempts = 1;
+    private void sendTrackedMessage(String message) {
+        pendingTrackedMessage = message;
+        pendingTrackedPayload = message.startsWith("/pc ") ? message.substring(4) : message;
+        pendingTrackedSentAt = System.currentTimeMillis();
+        pendingTrackedAttempts = 1;
+        pendingTrackedConfirmed = false;
         ToolList.sendChatMessage(message);
     }
 
     /**
-     * Hypixel 限速时会在 1 秒内回复 "Woah slow down, you're doing that too fast!"，
-     * 此时重发同一条分享消息，最多总共发送 3 次。
+     * 收到自己发送消息的回显后标记确认，避免 1 秒后误重发。
      */
-    private void handleShareRateLimit(String message, long now) {
-        if (pendingShareMessage == null || !message.contains(RATE_LIMIT_MESSAGE)) {
+    private void handlePendingMessageEcho(String message) {
+        if (pendingTrackedMessage != null && !pendingTrackedConfirmed
+                && message.contains(pendingTrackedPayload)) {
+            pendingTrackedConfirmed = true;
+        }
+    }
+
+    /**
+     * 发送 1 秒后仍未收到自己的回显，重发同一条消息，最多总共发送 3 次。
+     */
+    private void updatePendingMessageRetry(long now) {
+        if (pendingTrackedMessage == null) {
             return;
         }
-        if (now - pendingShareSentAt > RATE_LIMIT_WINDOW_MS || pendingShareAttempts >= MAX_SHARE_ATTEMPTS) {
-            pendingShareMessage = null;
+        if (pendingTrackedConfirmed) {
+            pendingTrackedMessage = null;
             return;
         }
-        pendingShareAttempts++;
-        pendingShareSentAt = now;
-        ToolList.sendChatMessage(pendingShareMessage);
-        logger.debug("[Diana] 分享消息被限速, 重试第 {} 次", pendingShareAttempts);
+        if (now - pendingTrackedSentAt < MESSAGE_CONFIRM_WINDOW_MS) {
+            return;
+        }
+        if (pendingTrackedAttempts >= MAX_MESSAGE_ATTEMPTS) {
+            pendingTrackedMessage = null;
+            return;
+        }
+        pendingTrackedAttempts++;
+        pendingTrackedSentAt = now;
+        ToolList.sendChatMessage(pendingTrackedMessage);
+        logger.debug("[Diana] 未收到消息回显, 重试第 {} 次", pendingTrackedAttempts);
+    }
+
+    /**
+     * 自己分享的怪死亡后, 用相同 sign 通知队友移除对应 waypoint。
+     */
+    private void updateTrackedMobDeaths(long now) {
+        if (trackedSharedMobs.isEmpty() || mc.level == null) {
+            return;
+        }
+        Iterator<Map.Entry<Integer, TrackedMob>> iterator = trackedSharedMobs.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<Integer, TrackedMob> entry = iterator.next();
+            TrackedMob tracked = entry.getValue();
+            if (now - tracked.sharedAt > TRACKED_MOB_EXPIRE_MS) {
+                iterator.remove();
+                continue;
+            }
+            boolean onWorld = ToolList.getInstance().isEntityOnWorld(tracked.entity);
+            boolean dead = !onWorld
+                    || tracked.entity.isRemoved()
+                    || (tracked.entity instanceof LivingEntity living && living.getHealth() <= 0);
+            if (!dead) {
+                continue;
+            }
+            iterator.remove();
+            if (!isEnabled() || !ConfigManager.dianaRareMobShare.getValue() || !PartyManager.isInParty()) {
+                continue;
+            }
+            sendTrackedMessage("/pc [SkyDiao] Mob died | RM" + tracked.sign);
+            logger.debug("[Diana] 分享的稀有怪已死亡, 发送死亡消息 sign={}", tracked.sign);
+        }
+    }
+
+    private void handleMobDeathMessage(String message) {
+        if (!ConfigManager.dianaHelper.getValue() || !ConfigManager.dianaRareMobShare.getValue()) {
+            return;
+        }
+        Matcher matcher = MOB_DEATH_PATTERN.matcher(message);
+        if (!matcher.find()) {
+            return;
+        }
+        String sign = matcher.group(1);
+        if (sharedWaypoints.values().removeIf(waypoint -> sign.equals(waypoint.sign))) {
+            logger.debug("[Diana] 收到死亡消息, 移除对应 waypoint sign={}", sign);
+        }
+    }
+
+    /**
+     * 每 tick 记录玩家周围 6 格内的点位；周围没有点位时保留上一次的快照。
+     */
+    private void updateNearbyPointsSnapshot() {
+        if (mc.player == null) {
+            return;
+        }
+        List<BlockPos> nearby = new ArrayList<>();
+        for (Guess guess : activeGuesses) {
+            for (BlockPos candidate : guess.candidates) {
+                if (distanceToPlayer(candidate) <= NEARBY_POINT_RADIUS) {
+                    nearby.add(candidate);
+                }
+            }
+        }
+        for (BlockPos pos : burrows.keySet()) {
+            if (distanceToPlayer(pos) <= NEARBY_POINT_RADIUS) {
+                nearby.add(pos);
+            }
+        }
+        if (!nearby.isEmpty()) {
+            nearbyPointsSnapshot.clear();
+            nearbyPointsSnapshot.addAll(nearby);
+        }
+    }
+
+    /**
+     * 玩家死亡时，附近正在处理的点位视为失败，延迟 10 tick 后移除。
+     */
+    private void handlePlayerDeathMessage(String message) {
+        if (!message.trim().startsWith("☠ You")) {
+            return;
+        }
+        delayTickExecutor.delayExec(this::removeFailedPoints, FAILED_POINT_REMOVE_DELAY_TICKS);
+    }
+
+    private void removeFailedPoints() {
+        if (nearbyPointsSnapshot.isEmpty()) {
+            return;
+        }
+        for (BlockPos pos : new ArrayList<>(nearbyPointsSnapshot)) {
+            removeDugPointFromGuess(pos);
+            burrows.remove(pos);
+        }
+        logger.debug("[Diana] 玩家死亡, 移除了 {} 个附近点位", nearbyPointsSnapshot.size());
     }
 
     private void notifyInvalidSign() {
@@ -858,7 +987,9 @@ public class DianaHelperListener extends AbstractListener {
 
         handleDugOutRareMob(message, now);
         handleSharedWaypointMessage(message);
-        handleShareRateLimit(message, now);
+        handlePendingMessageEcho(message);
+        handleMobDeathMessage(message);
+        handlePlayerDeathMessage(message);
 
         boolean finishedChain = message.contains("You finished the Griffin burrow chain!");
         if (message.contains("You dug out a Griffin Burrow!") || finishedChain) {
@@ -989,7 +1120,10 @@ public class DianaHelperListener extends AbstractListener {
         long now = System.currentTimeMillis();
         updateHubLeaveTimer(now);
         updateSharedWaypoints(now);
+        updateTrackedMobDeaths(now);
+        updatePendingMessageRetry(now);
         pruneOutOfRangePoints();
+        updateNearbyPointsSnapshot();
         updateWarpSuggestion();
         recentArrowRays.entrySet().removeIf(entry -> now - entry.getValue() > ARROW_DUPLICATE_MS);
 
@@ -1309,11 +1443,13 @@ public class DianaHelperListener extends AbstractListener {
         resetTransientState();
         sharedWaypoints.clear();
         sharedRareEntities.clear();
+        trackedSharedMobs.clear();
         pendingRareMob = null;
         activeWarpSuggestion = null;
         warpCheckPending = false;
         warpCheckTarget = null;
-        pendingShareMessage = null;
+        pendingTrackedMessage = null;
+        nearbyPointsSnapshot.clear();
         fastWarpListener.clearPendingCommand();
     }
 
@@ -1625,15 +1761,29 @@ public class DianaHelperListener extends AbstractListener {
         private final BlockPos pos;
         private final String mobName;
         private final String playerName;
+        private final String sign;
         private final long receivedAt;
         /** 玩家进入 5 格范围的起始时间，0 表示当前不在范围内。 */
         private long nearSince;
 
-        private SharedWaypoint(BlockPos pos, String mobName, String playerName, long receivedAt) {
+        private SharedWaypoint(BlockPos pos, String mobName, String playerName, String sign, long receivedAt) {
             this.pos = pos;
             this.mobName = mobName;
             this.playerName = playerName;
+            this.sign = sign;
             this.receivedAt = receivedAt;
+        }
+    }
+
+    private static final class TrackedMob {
+        private final Entity entity;
+        private final String sign;
+        private final long sharedAt;
+
+        private TrackedMob(Entity entity, String sign, long sharedAt) {
+            this.entity = entity;
+            this.sign = sign;
+            this.sharedAt = sharedAt;
         }
     }
 

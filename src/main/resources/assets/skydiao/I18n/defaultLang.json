@@ -1372,6 +1372,10 @@
       "configname": "§eDiana 挖宝助手",
       "description": "§e总开关: 铲子粒子猜点、粒子箭猜点、埋点类型识别、稀有怪坐标共享和 warp 建议; 关闭后这些功能全部失效"
     },
+    "mythologicalmobesp": {
+      "configname": "§e神话怪 ESP",
+      "description": "§e高亮神话怪: 深绿色为普通神话怪, 粉红色为同时带有两个图标的特殊神话怪"
+    },
     "dianasphinxanswer": {
       "configname": "§eDiana 自动回答 Sphinx",
       "description": "§e开启后, 自动回答 Sphinx 提出的问题"
@@ -1677,6 +1681,14 @@
       "configname": "§e配置快捷导航",
       "description": "§e点击编辑快捷导航按钮、图标、指令与双击设置"
     },
+    "gardenplots": {
+      "configname": "§e地皮传送面板",
+      "description": "§e在花园打开背包时，在物品栏右侧显示地皮传送面板；需要先打开过 Configure Plots 记录地皮"
+    },
+    "gardenplotsclosescreen": {
+      "configname": "§e传送时关闭背包",
+      "description": "§e点击地皮传送前先关闭当前界面"
+    },
     "betterstorage": {
       "configname": "§e更好的存储界面",
       "description": "§e用卡片式概览替换 Hypixel 的末影箱/背包容器页面，并缓存打开过的页面内容"
@@ -1828,6 +1840,10 @@
     "f7maxorcrystalesp": {
       "configname": "§eMaxor Crystal ESP",
       "description": "§e高亮显示Maxor阶段的水晶"
+    },
+    "petlevelrender": {
+      "configname": "§e宠物等级渲染",
+      "description": "§e在宠物的右下角显示宠物等级"
     },
 
     "about1": "§e小沙雕的QQ: 3381949033",

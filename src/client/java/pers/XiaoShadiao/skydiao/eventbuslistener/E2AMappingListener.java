@@ -53,7 +53,7 @@ public class E2AMappingListener extends AbstractListener {
                         continue;
                     }
                     String name = armorStand.getName().getString();
-                    if (name.contains("by:") || !name.contains(" ")) {
+                    if (name.contains("by:") || name.contains("%") || name.contains("Bleed:") || !name.contains(" ")) {
                         continue;
                     }
                     if (name.contains("BOSS")) {

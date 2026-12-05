@@ -47,6 +47,8 @@ import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundSource;
@@ -122,6 +124,7 @@ public class BasicListener extends AbstractListener {
         ClientTickEvents.END_CLIENT_TICK.register(this::onEndClientTick);
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(this::onWorldChange);
         CustomFabricEvents.HYPIXEL_PACKET_EVENT.register(this::onHypixelPacket);
+        CustomFabricEvents.CLIENT_SEND_PACKET_EVENT.register(this::onSendPacket);
         CustomFabricEvents.CLIENT_PACKET_EVENT.register(this::onPacket);
         ScreenEvents.AFTER_INIT.register(this::onGuiFinishedInit);
         ClientPlayConnectionEvents.JOIN.register(this::onJoinServer);
@@ -140,6 +143,16 @@ public class BasicListener extends AbstractListener {
             }
         });
         LevelRenderEvents.COLLECT_SUBMITS.register(this::onCollectSubmits);
+    }
+
+    private void onSendPacket(Packet<?> packet) {
+        if(ToolList.getInstance().isDevEnvironment()) {
+            if(packet instanceof ServerboundPlayerActionPacket packet2) {
+                logger.info("ServerboundPlayerActionPacket -> " + packet2.getAction());
+            } else if(packet instanceof ServerboundUseItemPacket packet2) {
+                logger.info("ServerboundUseItemPacket -> " + packet2.hand());
+            }
+        }
     }
 
     private void onEndClientTick(Minecraft mc) {

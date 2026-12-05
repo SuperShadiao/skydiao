@@ -10,13 +10,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
+import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCatalog;
 import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCollectionCache;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 配件 tooltip：显示该护符是否已收集、是否可升级、是否会被降级。
@@ -34,9 +33,6 @@ import java.util.regex.Pattern;
  * 没有扫描过任何一页时整个 tooltip 不显示，避免把全部配件误报为 Missing。
  */
 public class AccessoryTooltipListener extends AbstractListener {
-
-    private static final Pattern PROFILE_ID = Pattern.compile(
-            "(?i)Profile ID:\\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})");
 
     private static final int LABEL_COLOR = 0xF57542;
     private static final int UPGRADE_COLOR = 0x218BFF;
@@ -68,9 +64,9 @@ public class AccessoryTooltipListener extends AbstractListener {
             return;
         }
         String text = ToolList.getInstance().deleteColorCode(message.getString());
-        Matcher matcher = PROFILE_ID.matcher(text);
-        if (matcher.find()) {
-            AccessoryCollectionCache.INSTANCE.setProfileId(matcher.group(1));
+        String profileId = PlayerProfileStore.parseProfileId(text);
+        if (profileId != null) {
+            AccessoryCollectionCache.INSTANCE.setProfileId(profileId);
         }
     }
 

@@ -145,6 +145,7 @@ public class ConfigManager {
     public static final BooleanConfigOption gardenBonusPrompt = new BooleanConfigOption("gardenbonusprompt", true);
     public static final BooleanConfigOption gardenPestESP = new BooleanConfigOption("gardenpestesp", true);
     public static final BooleanConfigOption dianaHelper = new BooleanConfigOption("dianahelper", true);
+    public static final BooleanConfigOption mythologicalMobESP = new BooleanConfigOption("mythologicalmobesp", true);
     public static final BooleanConfigOption dianaSphinxAnswer = new BooleanConfigOption("dianasphinxanswer", false);
     public static final BooleanConfigOption dianaRareMobShare = new BooleanConfigOption("dianararemobshare", true);
     public static final TimeDelayOption dianaShareDelay = new TimeDelayOption("dianasharedelay", 0);
@@ -323,6 +324,8 @@ public class ConfigManager {
     public static final BooleanConfigOption deployableHUD = new BooleanConfigOption("deployablehud", true);
     public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", false);
     public static final BooleanConfigOption quickNav = new BooleanConfigOption("quicknav", true);
+    public static final BooleanConfigOption gardenPlots = new BooleanConfigOption("gardenplots", true);
+    public static final BooleanConfigOption gardenPlotsCloseScreen = new BooleanConfigOption("gardenplotsclosescreen", true);
     public static final BooleanConfigOption statusBarsShowHealthMax = new BooleanConfigOption("statusbarsshowhealthmax", true);
     public static final BooleanConfigOption statusBarsShowManaMax = new BooleanConfigOption("statusbarsshowmanamax", true);
     private static final List<String> STATUS_BAR_ICON_OPTIONS = List.of(
@@ -362,6 +365,7 @@ public class ConfigManager {
     public static final DoubleConfigOption etherwarpCanWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcanwarppreviewcoloralpha", 1d);
     public static final DoubleConfigOption etherwarpCannotWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcannotwarppreviewcoloralpha", 1d);
     public static final BooleanConfigOption f7MaxorCrystalESP = new BooleanConfigOption("f7maxorcrystalesp", true);
+    public static final BooleanConfigOption petLevelRender = new BooleanConfigOption("petlevelrender", true);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
     public static final StringConfigOption dungeonf7msgbotsimonsaysstart = new StringConfigOption("dungeonf7msgbotsimonsaysstart", "Simon Says开始咯!");
@@ -477,8 +481,8 @@ public class ConfigManager {
     public static final IntConfigOption obsidianCycleTicks = new IntConfigOption("obsidiancycleticks", 9).flagAsMacroFeature();
 
     public static final List<Map.Entry<String, List<ConfigOption<?>>>> categories = List.of(
-            Map.entry("basic", List.of(language, enablexsdccommandtip, cooltitle, customTitleText)),
-            Map.entry("IRC设置", List.of(enableircjointip, enableircafktip, enableircmacrochecktip, enableircheadicon)),
+            Map.entry("basic", List.of(language, cooltitle, customTitleText)),
+            Map.entry("IRC设置", List.of(enablexsdccommandtip, enableircjointip, enableircafktip, enableircmacrochecktip, enableircheadicon)),
             Map.entry("工具类", List.of(inventoryFilter, chocolateFactoryShortcut, itemStarCountRender,
 
                     itemStarCountRenderColor1, itemStarCountRenderColor2,
@@ -490,7 +494,7 @@ public class ConfigManager {
                     preventShortbowDrawing, deployableHUD, deployableExpiredTitle,
                     highSpeedDownload, openAutoClickAction,
                     openAllAutoClickKeybindAction, openClearStashCommand,
-                    enchantTableSuperPairHelper, enchantedBookPreview,
+                    enchantTableSuperPairHelper, enchantedBookPreview, petLevelRender,
                     etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha
             )),
             Map.entry("寻路系统", List.of(pfAllowBreak, pfAllowPlace, pfStopWhenTP, pfTimeout, pathfinderallowbreakwhengetslowmining, pfXRay)),
@@ -517,8 +521,8 @@ public class ConfigManager {
                     blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP
             )),
             Map.entry("foraging", List.of(galateashulker, treeProgress, autoReel, autoReelAutoAim, torrhusCanyonHelper, safariBoardcastHotspot, safariBoardcastTradeNPC, safariRenderTargetESP, floorDroppingRender)),
-            Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest)),
-            Map.entry("diana", List.of(dianaHelper, dianaSphinxAnswer, dianaRareMobShare, dianaShareDelay, dianaWarpSuggestion, dianaWarpAuto, dianaWarpOnShare,
+            Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest, gardenPlots, gardenPlotsCloseScreen)),
+            Map.entry("diana", List.of(dianaHelper, mythologicalMobESP, dianaSphinxAnswer, dianaRareMobShare, dianaShareDelay, dianaWarpSuggestion, dianaWarpAuto, dianaWarpOnShare,
                     dianaWarpHub, dianaWarpCastle, dianaWarpCrypt, dianaWarpDa, dianaWarpWizard, dianaWarpStonks)),
             Map.entry("fishing", List.of(hotspotrender, autogg, lotusAtollHelper, fishingBigFishRender, fishingBigFishTip)),
             Map.entry("dungeon", List.of(dungeonRenderDangerousEnemy, dungeonKeyRender, dungeonKeyNotification, dungeonRenderTraps, necronLadderNotification,

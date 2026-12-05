@@ -8,11 +8,9 @@ import net.minecraft.network.chat.Component;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.screen.ContainerStoragePreviewScreen;
+import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.storage.ContainerStorageCache;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 持续捕获当前打开的末影箱/背包内容，并定期落盘。
@@ -21,9 +19,6 @@ import java.util.regex.Pattern;
  * 参考 Firmament 的 StorageOverlay。
  */
 public class ContainerStoragePreviewListener extends AbstractListener {
-
-    private static final Pattern PROFILE_ID = Pattern.compile(
-            "(?i)Profile ID:\\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})");
 
     @Override
     public String getListenerName() {
@@ -61,9 +56,9 @@ public class ContainerStoragePreviewListener extends AbstractListener {
             return;
         }
         String text = ToolList.getInstance().deleteColorCode(message.getString());
-        Matcher matcher = PROFILE_ID.matcher(text);
-        if (matcher.find()) {
-            ContainerStorageCache.INSTANCE.setProfileId(matcher.group(1));
+        String profileId = PlayerProfileStore.parseProfileId(text);
+        if (profileId != null) {
+            ContainerStorageCache.INSTANCE.setProfileId(profileId);
         }
     }
 }
