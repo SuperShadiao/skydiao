@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.PlayerSkinRenderCache;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -370,17 +369,6 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (super.keyPressed(event)) return true;
-        // 和 AbstractContainerScreen 一样，背包键也能关闭界面
-        if (MC.options.keyInventory.matches(event)) {
-            onClose();
-            return true;
-        }
-        return false;
-    }
-
-    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
         // 地图玩家标记：只有已经绑定到菜单里某个玩家的标记才能传送，未绑定视为无效点击
         if (mapVisible && hoveredMapPlayer != null) {
@@ -443,10 +431,7 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     @Override
     public void containerTick() {
         super.containerTick();
-        if (MC.player == null || !MC.player.isAlive() || MC.player.isRemoved()) {
-            onClose();
-            return;
-        }
+
         if (itemsChanged()) {
             refreshEntries();
         } else if (mapVisible != DungeonMapHUD.canRenderMap()) {
@@ -458,18 +443,6 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     @Override
     public void extractBackground(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         extractTransparentBackground(graphics);
-    }
-
-    @Override
-    public void onClose() {
-        if (MC.player != null) MC.player.closeContainer();
-        super.onClose();
-    }
-
-    @Override
-    public void removed() {
-        if (MC.player != null) menu.removed(MC.player);
-        super.removed();
     }
 
     /** 从 tab 列表更新「玩家名 -> 职业」缓存；死亡/离线行解析不出职业时保留旧值。 */
