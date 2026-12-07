@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
+import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonMapRepository;
 import pers.XiaoShadiao.skydiao.utils.dungeon.RoomMatcher;
 import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
@@ -51,7 +52,7 @@ public final class WaterboardSolver extends DungeonPuzzleSolver {
     private static final int BOARD_Z = 26;
     /** 水流入的位置（棋盘顶部正中，两个初始机关之间）。 */
     private static final BlockPos WATER_ENTRANCE = new BlockPos(15, 78, 26);
-    private static final String WATER_TIMES = "/assets/skydiao/dungeons/watertimes.json";
+    private static final String WATER_TIMES = "watertimes.json";
 
     private static final float[] GREEN = color(DyeColor.LIME);
     private static final float[] WHITE = color(DyeColor.WHITE);
@@ -187,7 +188,7 @@ public final class WaterboardSolver extends DungeonPuzzleSolver {
 
     private static JsonObject solutions() {
         if (solutions != null) return solutions;
-        try (InputStream stream = WaterboardSolver.class.getResourceAsStream(WATER_TIMES)) {
+        try (InputStream stream = DungeonMapRepository.INSTANCE.open(WATER_TIMES)) {
             if (stream == null) {
                 ToolList.getInstance().log.warn("水房解法缺失：{}", WATER_TIMES);
                 return null;

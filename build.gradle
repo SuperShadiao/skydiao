@@ -110,6 +110,9 @@ jar {
     // ircinner 单独打包成 skydiao-irc-<version>.jar, 不进入主 jar
     exclude 'pers/XiaoShadiao/skydiao/ircinner/**'
 
+    // 地牢房间数据不进入主 jar，由 dungeonMapZip 单独产出 build/libs/dungeonMap.zip
+    exclude 'assets/skydiao/dungeons/**'
+
     from("LICENSE") {
         rename { "${it}_$projectName"}
     }
@@ -138,6 +141,7 @@ tasks.register('ircJar', Jar) {
 
 tasks.named('assemble') {
     dependsOn tasks.named('ircJar')
+    dependsOn tasks.named('dungeonMapZip')
 }
 
 // configure the maven publication
@@ -158,6 +162,17 @@ publishing {
 }
 
 // CUSTOM
+
+// 地牢房间数据单独打包，zip 根目录就是 dungeons 文件夹的内容（catacombs/...）
+// 主 jar 通过上面的 exclude 不再包含这些文件，供后续从网站动态下载
+tasks.register('dungeonMapZip', Zip) {
+    group = 'build'
+    description = '把地牢房间数据打包成 build/libs/dungeonMap.zip'
+    from 'src/main/resources/assets/skydiao/dungeons'
+    include '**'
+    destinationDirectory.set(layout.buildDirectory.dir('libs'))
+    archiveFileName.set('dungeonMap.zip')
+}
 
 tasks.register('processTextFiles', Copy) {
     from 'src/main/resources/assets/skydiao'

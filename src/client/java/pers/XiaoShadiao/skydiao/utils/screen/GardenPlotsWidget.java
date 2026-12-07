@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -309,7 +310,10 @@ public class GardenPlotsWidget extends AbstractWidget {
 
     private void teleport(String plotName) {
         if (ConfigManager.gardenPlotsCloseScreen.getValue()) {
-            ToolList.mc.gui.setScreen(null);
+            Screen screen = ToolList.mc.gui.screen();
+            if(screen != null) {
+                screen.onClose();
+            }
         }
         runCommand("/plottp " + plotName);
     }

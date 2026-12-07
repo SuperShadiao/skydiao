@@ -25,6 +25,7 @@ import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCatalog;
 import pers.XiaoShadiao.skydiao.utils.autoupdater.AutoUpdater;
 import pers.XiaoShadiao.skydiao.utils.autoupdater.ExecuteOfflineThread;
 import pers.XiaoShadiao.skydiao.utils.devdebugger.LocalhostHttpDebugger;
+import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonMapRepository;
 import pers.XiaoShadiao.skydiao.utils.i18n.CrowdinI18nManager;
 import pers.XiaoShadiao.skydiao.utils.itemprice.NetworthDataManager;
 import pers.XiaoShadiao.skydiao.utils.itemprice.PriceDataManager;
@@ -80,6 +81,8 @@ public class SkyDiaoModClient implements ClientModInitializer {
         AbstractListener.initListeners();
         XSDIRCConfig.IRC.refreshIfNotAvaliable();
         XSDHUD.init();
+        // 地牢房间数据不再打进 jar，启动时后台下载到 config 目录（已存在则跳过）
+        DungeonMapRepository.INSTANCE.ensureDownloadedAsync();
         PriceDataManager.init();
         MuseumDataManager.init();
         NetworthDataManager.init();

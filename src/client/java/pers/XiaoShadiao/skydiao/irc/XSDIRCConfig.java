@@ -172,7 +172,7 @@ public class XSDIRCConfig implements IIRCConfig {
             case "sharemusic":
                 MusicInfo musicInfo = MusicListManager.jsonToMI(JsonParser.parseString(packet.message).getAsJsonObject());
                 int shareId = MusicListManager.storeTempSharingMusic(musicInfo);
-                MutableComponent component = Component.literal("§a[XSDChat] ").append(packet.getDisplayPlayerName(true, "§d")).append(" §a分享了音乐 §6" + musicInfo.name + " - " + musicInfo.singer);
+                MutableComponent component = Component.literal("§a[XSDChat] ").append(packet.getDisplayPlayerName(this, true, "§d")).append(" §a分享了音乐 §6" + musicInfo.name + " - " + musicInfo.singer);
                 MutableComponent component2 = Component.literal("§a[XSDChat] §e点击这里§a可以收听!");
 
                 Style style1 = Style.EMPTY

@@ -21,13 +21,12 @@ import java.util.zip.GZIPInputStream;
 /**
  * 房间模板数据加载器。
  *
- * <p>数据放在 {@code assets/skydiao/dungeons/<dungeon>/}，通过 classpath 读取，所以开发环境和正式包都能用。
+ * <p>数据来自 {@link DungeonMapRepository}（下载到 config 的 dungeonMap.zip，用 ZipFileSystem 直接读取）。
  * 索引 {@code index.json} 一次读完（体积很小），房间方块按形状分组懒加载：只有真的要在某个形状里匹配时才会
  * 解压那批 {@code .bin}，避免进游戏就把几十 MB 全读进内存。
  */
 public final class DungeonRoomData {
 
-    private static final String ROOT = "/assets/skydiao/dungeons/catacombs/";
     private static final int BIN_MAGIC = 0x534B4452;
     private static final int BIN_VERSION = 1;
     private static final Gson GSON = new Gson();
@@ -112,7 +111,7 @@ public final class DungeonRoomData {
             if (index != null) return;
             try (InputStream stream = open("index.json")) {
                 if (stream == null) {
-                    ToolList.getInstance().log.warn("地牢数据缺失：{}index.json", ROOT);
+                    ToolList.getInstance().log.warn("地牢数据缺失：catacombs/index.json");
                     return;
                 }
                 JsonObject parsed = GSON.fromJson(new String(readAll(stream), java.nio.charset.StandardCharsets.UTF_8), JsonObject.class);
@@ -185,7 +184,7 @@ public final class DungeonRoomData {
     }
 
     private static InputStream open(String path) {
-        return DungeonRoomData.class.getResourceAsStream(ROOT + path);
+        return DungeonMapRepository.INSTANCE.open("catacombs/" + path);
     }
 
     private static byte[] readAll(InputStream stream) throws Exception {

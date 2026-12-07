@@ -36,7 +36,7 @@ public class SkyDiaoPreLaunch implements PreLaunchEntrypoint {
             new Lib(false, "jlayer-1.0.1.jar", "https://xiaoshadiao.club/3rd_lib/jlayer-1.0.1.jar", "601db87031f231fbf7a61f9d8384dde6"),
             new Lib(false, "Java-WebSocket-1.5.6.jar", "https://xiaoshadiao.club/3rd_lib/Java-WebSocket-1.5.6.jar", "0c663cf078f779f5d03fa4d02e1647e3"),
             new Lib(false, "blivemode.jar", "https://xiaoshadiao.club/3rd_lib/blivemode.jar", "3f40b7f8d8c4a14da4bc4171ec3b300f"),
-            new Lib(true, "skydiao_irc.jar", "https://xiaoshadiao.club/skydiao_closed-source_irc_file/skydiao-irc-2.jar", "57c339b9f0f6c26828eb59bf7ba749ee")
+            new Lib(true, "skydiao_irc.jar", "https://xiaoshadiao.club/skydiao_closed-source_irc_file/skydiao-irc-3.jar", "145e2121974162c2494fe7f643b41882")
     );
 
     static {

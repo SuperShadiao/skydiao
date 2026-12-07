@@ -42,6 +42,8 @@ public final class MuseumDataManager {
     private static final long PROFILE_INTERVAL_MS = 5 * 60 * 1000L;
     private static final Duration CONNECT_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(3);
+    /** 后端对 Hypixel 上游 Key 失效的统一错误码。 */
+    private static final String UPSTREAM_ERROR = "UPSTREAM_ERROR";
 
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
@@ -259,16 +261,25 @@ public final class MuseumDataManager {
             }
 
             if (response.statusCode() != 200) {
-                FetchFailureNotifier.recordFailure(url);
-                LOGGER.warn("请求 {} 失败: HTTP {}", url, response.statusCode());
+                if (isKnownUpstreamIssue(url, response.statusCode(), response.body())) {
+                    // 上游 Hypixel API Key 失效 / 网关超时：后端已知的临时状态，不在聊天栏提示“获取失败”
+                    LOGGER.warn("请求 {} 失败: 上游 Hypixel API 暂不可用 (HTTP {})", url, response.statusCode());
+                } else {
+                    FetchFailureNotifier.recordFailure(url);
+                    LOGGER.warn("请求 {} 失败: HTTP {}", url, response.statusCode());
+                }
                 return null;
             }
 
             response.headers().firstValue("ETag").ifPresent(value -> ETAGS.put(url, value));
             JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
             if (!booleanOr(root, "success", true)) {
-                FetchFailureNotifier.recordFailure(url);
-                LOGGER.warn("请求 {} 返回 success=false", url);
+                if (isUpstreamUnavailable(root)) {
+                    LOGGER.warn("请求 {} 返回 UPSTREAM_ERROR（上游 API Key 不可用）", url);
+                } else {
+                    FetchFailureNotifier.recordFailure(url);
+                    LOGGER.warn("请求 {} 返回 success=false", url);
+                }
                 return null;
             }
             FetchFailureNotifier.recordSuccess(url);
@@ -288,6 +299,37 @@ public final class MuseumDataManager {
             task.run();
         } catch (Throwable throwable) {
             LOGGER.warn("博物馆数据刷新任务异常", throwable);
+        }
+    }
+
+    /**
+     * 判断响应是否是“上游 Hypixel API 暂不可用”。
+     *
+     * <p>Key 失效时后端返回 {@code 502} + {@code {"success":false,"error":"UPSTREAM_ERROR"}}；
+     * 请求超时或后端卡住时也可能是 Cloudflare 的纯文本 {@code 502/504}。
+     * 这些都是服务端已知的临时状态，不应该触发聊天栏的“获取失败”提示。</p>
+     */
+    private static boolean isKnownUpstreamIssue(String url, int statusCode, String body) {
+        if (isUpstreamUnavailable(body)) {
+            return true;
+        }
+        // 只有玩家博物馆 profile 依赖 Key；目录接口出网关错误属于真实异常，仍然提示
+        return url.startsWith(PROFILE_URL) && (statusCode == 502 || statusCode == 504);
+    }
+
+    private static boolean isUpstreamUnavailable(String body) {
+        try {
+            return isUpstreamUnavailable(JsonParser.parseString(body).getAsJsonObject());
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isUpstreamUnavailable(JsonObject root) {
+        try {
+            return UPSTREAM_ERROR.equals(stringOr(root, "error", ""));
+        } catch (Exception ignored) {
+            return false;
         }
     }
 
