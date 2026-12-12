@@ -8,6 +8,7 @@ import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 
 import java.util.ArrayList;
@@ -37,7 +38,10 @@ public class SkyblockRecipeDisplay implements Display {
 
     public boolean isSupported() {
         return switch (recipe.type()) {
-            case "crafting", "forge", "npc_shop", "katgrade" -> true;
+            case "crafting" -> ConfigManager.reiCrafting.getValue();
+            case "forge" -> ConfigManager.reiForge.getValue();
+            case "npc_shop" -> ConfigManager.reiNpcShop.getValue();
+            case "katgrade" -> ConfigManager.reiKatUpgrade.getValue();
             default -> false;
         };
     }

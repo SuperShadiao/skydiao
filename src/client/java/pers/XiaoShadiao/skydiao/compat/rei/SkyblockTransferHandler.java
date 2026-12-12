@@ -6,6 +6,7 @@ import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
 
 /**
@@ -21,11 +22,11 @@ public class SkyblockTransferHandler implements TransferHandler {
 
     @Override
     public ApplicabilityResult checkApplicable(Context context) {
+        if (!isEnabledFor(context)) {
+            return ApplicabilityResult.createNotApplicable();
+        }
         if (context.getDisplay() instanceof NpcTrackDisplay) {
             return ApplicabilityResult.createApplicable();
-        }
-        if (!isCraftingCategory(context.getDisplay().getCategoryIdentifier())) {
-            return ApplicabilityResult.createNotApplicable();
         }
         String id = outputId(context);
         if (id.isEmpty()) {
@@ -36,6 +37,9 @@ public class SkyblockTransferHandler implements TransferHandler {
 
     @Override
     public Result handle(Context context) {
+        if (!isEnabledFor(context)) {
+            return Result.createNotApplicable();
+        }
         if (!context.isActuallyCrafting()) {
             return Result.createSuccessful();
         }
@@ -59,8 +63,11 @@ public class SkyblockTransferHandler implements TransferHandler {
         return Result.createSuccessful();
     }
 
-    private static boolean isCraftingCategory(CategoryIdentifier<?> identifier) {
-        return identifier.equals(CategoryIdentifier.of(SkyblockRecipeDisplay.CRAFTING_ID));
+    private static boolean isEnabledFor(Context context) {
+        if (!ConfigManager.reiTransfer.getValue()) return false;
+        if (context.getDisplay() instanceof NpcTrackDisplay) return ConfigManager.reiNpcLocation.getValue();
+        return ConfigManager.reiCrafting.getValue()
+                && context.getDisplay().getCategoryIdentifier().equals(CategoryIdentifier.of(SkyblockRecipeDisplay.CRAFTING_ID));
     }
 
     private static String outputId(Context context) {

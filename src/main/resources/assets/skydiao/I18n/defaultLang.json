@@ -1693,6 +1693,66 @@
       "configname": "§e更好的存储界面",
       "description": "§e用卡片式概览替换 Hypixel 的末影箱/背包容器页面，并缓存打开过的页面内容"
     },
+    "openreiconfig": {
+      "configname": "§e物品管理器联动 (REI)",
+      "description": "§e设置物品列表与分组、合成、锻造、NPC 商店、Kat 升级、NPC 位置、Wiki、怪物掉落、物品 ID 提示和配方同步等。修改后保存并返回即可重载 REI。"
+    },
+    "reiitems": {
+      "configname": "§eSkyBlock 物品列表",
+      "description": "§e进入 SkyBlock 后用 SkyBlock 物品替换 REI 列表。关闭后保留原列表，仍可从背包查询已开启的配方分类。"
+    },
+    "reigroups": {
+      "configname": "§e折叠物品分组",
+      "description": "§e启用 SkyBlock 物品列表时，将同系列的物品折叠到一组。"
+    },
+    "reicrafting": {
+      "configname": "§e合成配方",
+      "description": "§e显示工作台合成配方和材料用途。"
+    },
+    "reiforge": {
+      "configname": "§e锻造配方",
+      "description": "§e显示锻造材料、产物和所需时间。"
+    },
+    "reinpcshop": {
+      "configname": "§eNPC 商店",
+      "description": "§e显示 NPC 出售的物品及其购买成本。"
+    },
+    "reikatupgrade": {
+      "configname": "§eKat 宠物升级",
+      "description": "§e显示 Kat 升级宠物所需的材料、金币和时间。"
+    },
+    "reinpclocation": {
+      "configname": "§eNPC 位置",
+      "description": "§e显示 NPC 所在的岛屿和坐标。关闭后仍可使用 /skydiao tracknpc 指令。"
+    },
+    "reiwiki": {
+      "configname": "§eWiki 与市场搜索",
+      "description": "§e显示物品 Wiki 页面和拍卖行或集市搜索按钮。"
+    },
+    "reimobdrops": {
+      "configname": "§e怪物掉落",
+      "description": "§e按 R 查看掉落来源，按 U 查看怪物掉落表。"
+    },
+    "reitooltip": {
+      "configname": "§e物品 ID 提示",
+      "description": "§e在 REI 物品提示中显示 SkyBlock ID 和来源。"
+    },
+    "reitransfer": {
+      "configname": "§e配方与追踪快捷按钮",
+      "description": "§e在已开启的合成配方和 NPC 位置页面中启用“+”按钮，查看配方或追踪 NPC。"
+    },
+    "reicomparator": {
+      "configname": "§e按物品 ID 区分",
+      "description": "§e按 SkyBlock ID 区分使用同一原版物品的不同条目。关闭后部分条目可能会被 REI 合并。"
+    },
+    "reihidevanilla": {
+      "configname": "§e隐藏原版配方分类",
+      "description": "§e在 SkyBlock 中隐藏 REI 的原版配方分类，保留标签分类。"
+    },
+    "reirecipesync": {
+      "configname": "§eHypixel 配方同步兼容",
+      "description": "§e在 Hypixel 未下发配方时触发 REI 初始化。只开启此项可帮助其他 REI 插件加载，SkyDiao 不注册物品和配方。"
+    },
     "statusbarsshowhealthmax": {
       "configname": "§e血量最大值显示",
       "description": "§e在血量文字中显示为 当前值/最大值"
@@ -1908,6 +1968,12 @@
       "buttonhelptranslate": "帮助翻译"
     },
     "configsettings": {
+      "submenu": {
+        "disableall": "关闭本页所有选项",
+        "disableallconfirm": "确认关闭本页所有选项吗？其他页面的设置将保持不变。",
+        "resetalltodefault": "恢复本页默认值",
+        "resetalltodefaultconfirm": "确认恢复本页的默认设置吗？其他页面的设置将保持不变。"
+      },
       "buttonfriendlink": "友情链接",
       "buttonsaveback": "保存并返回",
       "tip1": "§d输入框只能输入§c§n数字§d, 输入其他字符§c§n后果自负",

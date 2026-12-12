@@ -2,8 +2,7 @@ package pers.XiaoShadiao.skydiao.compat.rei;
 
 import me.shedaniel.rei.api.client.registry.display.DynamicDisplayGenerator;
 import me.shedaniel.rei.api.common.entry.EntryStack;
-import net.minecraft.world.item.ItemStack;
-import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 
 import java.util.List;
@@ -16,10 +15,7 @@ public class WikiDisplayGenerator implements DynamicDisplayGenerator<WikiDisplay
 
     @Override
     public Optional<List<WikiDisplay>> getRecipeFor(EntryStack<?> entry) {
-        if (!(entry.getValue() instanceof ItemStack stack)) {
-            return Optional.empty();
-        }
-        String neuId = NeuIds.of(stack);
+        String neuId = SkydiaoReiPlugin.getNeuId(entry, ConfigManager.reiWiki.getValue());
         if (neuId.isEmpty()) {
             return Optional.empty();
         }
