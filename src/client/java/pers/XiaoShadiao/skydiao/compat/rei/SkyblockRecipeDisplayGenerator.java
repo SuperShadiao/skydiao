@@ -2,8 +2,6 @@ package pers.XiaoShadiao.skydiao.compat.rei;
 
 import me.shedaniel.rei.api.client.registry.display.DynamicDisplayGenerator;
 import me.shedaniel.rei.api.common.entry.EntryStack;
-import net.minecraft.world.item.ItemStack;
-import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 
 import java.util.List;
@@ -25,10 +23,7 @@ public class SkyblockRecipeDisplayGenerator implements DynamicDisplayGenerator<S
     }
 
     private Optional<List<SkyblockRecipeDisplay>> recipes(EntryStack<?> entry, boolean usage) {
-        if (!(entry.getValue() instanceof ItemStack stack)) {
-            return Optional.empty();
-        }
-        String neuId = NeuIds.of(stack);
+        String neuId = SkydiaoReiPlugin.getNeuId(entry, SkydiaoReiPlugin.hasRecipes());
         if (neuId.isEmpty()) {
             return Optional.empty();
         }

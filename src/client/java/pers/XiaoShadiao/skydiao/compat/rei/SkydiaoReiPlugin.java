@@ -1,6 +1,7 @@
 package pers.XiaoShadiao.skydiao.compat.rei;
 
 import dev.architectury.event.EventResult;
+import me.shedaniel.rei.RoughlyEnoughItemsCoreClient;
 import me.shedaniel.rei.api.client.entry.renderer.EntryRendererRegistry;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
@@ -25,11 +26,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.SelectableRecipe;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
+import pers.XiaoShadiao.skydiao.screen.ConfigScreen;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,39 +51,54 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     private static String registeredVersion = "";
     private static String recipeSyncVersion;
 
+    static boolean hasRecipes() {
+        return ConfigManager.reiCrafting.getValue() || ConfigManager.reiForge.getValue()
+                || ConfigManager.reiNpcShop.getValue() || ConfigManager.reiKatUpgrade.getValue();
+    }
+
+    private static boolean usesItemDataOnClient() {
+        return ConfigManager.reiItems.getValue() || hasRecipes() || ConfigManager.reiNpcLocation.getValue()
+                || ConfigManager.reiWiki.getValue() || ConfigManager.reiMobDrops.getValue()
+                || ConfigManager.reiTooltip.getValue();
+    }
+
+    // REI 每次重载都会重新获取插件，关闭时跳过所有客户端注册回调。
+    @Override
+    public Collection<REIClientPlugin> provide() {
+        return usesItemDataOnClient() || ConfigManager.reiHideVanilla.getValue()
+                ? REIClientPlugin.super.provide() : List.of();
+    }
+
     @Override
     public void registerCategories(CategoryRegistry registry) {
         LOGGER.info("开始注册 REI 分类");
-        ensureRefresh();
-        ensureTickHook();
+        bootstrap();
 
-        ItemStack craftingIcon = new ItemStack(Items.CRAFTING_TABLE);
-        ItemStack forgeIcon = new ItemStack(Items.ANVIL);
-        ItemStack npcShopIcon = new ItemStack(Items.GOLD_NUGGET);
-        ItemStack katIcon = new ItemStack(Items.BONE);
+        if (ConfigManager.reiCrafting.getValue()) {
+            addRecipeCategory(registry, SkyblockRecipeDisplay.CRAFTING_ID, "Skyblock Crafting", new ItemStack(Items.CRAFTING_TABLE), 73);
+        }
+        if (ConfigManager.reiForge.getValue()) {
+            addRecipeCategory(registry, SkyblockRecipeDisplay.FORGE_ID, "Skyblock Forge", new ItemStack(Items.ANVIL), 84);
+        }
+        if (ConfigManager.reiNpcShop.getValue()) {
+            addRecipeCategory(registry, SkyblockRecipeDisplay.NPC_SHOP_ID, "Skyblock NPC Shop", new ItemStack(Items.GOLD_NUGGET), 73);
+        }
+        if (ConfigManager.reiKatUpgrade.getValue()) {
+            addRecipeCategory(registry, SkyblockRecipeDisplay.KAT_ID, "Kat Upgrade", new ItemStack(Items.BONE), 64);
+        }
+        if (ConfigManager.reiNpcLocation.getValue()) {
+            registry.add(new NpcTrackCategory());
+            registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.COMPASS)));
+        }
+        if (ConfigManager.reiWiki.getValue()) {
+            registry.add(new WikiCategory());
+            registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.BOOK)));
+        }
+        if (ConfigManager.reiMobDrops.getValue()) {
+            registry.add(new MobDropCategory());
+        }
 
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.CRAFTING_ID,
-                Component.literal("Skyblock Crafting"), craftingIcon, 73));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.FORGE_ID,
-                Component.literal("Skyblock Forge"), forgeIcon, 84));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.NPC_SHOP_ID,
-                Component.literal("Skyblock NPC Shop"), npcShopIcon, 73));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.KAT_ID,
-                Component.literal("Kat Upgrade"), katIcon, 64));
-        registry.add(new NpcTrackCategory());
-        registry.add(new WikiCategory());
-        registry.add(new MobDropCategory());
-
-        registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID),
-                EntryStacks.of(new ItemStack(Items.COMPASS)));
-        registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID),
-                EntryStacks.of(new ItemStack(Items.BOOK)));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.CRAFTING_ID), EntryStacks.of(craftingIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.FORGE_ID), EntryStacks.of(forgeIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.NPC_SHOP_ID), EntryStacks.of(npcShopIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.KAT_ID), EntryStacks.of(katIcon));
-
-        // 只有 Crafting 和 NPC Location 支持“+”；其他分类由 TransferHandler 判定为不可用，按钮会显示为禁用。
+        if (!ConfigManager.reiHideVanilla.getValue()) return;
         registry.registerVisibilityPredicate(new CategoryVisibilityPredicate() {
             @Override
             public double getPriority() {
@@ -88,7 +107,7 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
 
             @Override
             public EventResult handleCategory(DisplayCategory<?> category) {
-                if (!ToolList.isInSkyblock()) {
+                if (!ConfigManager.reiHideVanilla.getValue() || !ToolList.isInSkyblock()) {
                     return EventResult.pass();
                 }
                 Identifier identifier = category.getIdentifier();
@@ -103,16 +122,28 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
         });
     }
 
+    private static void addRecipeCategory(CategoryRegistry registry, Identifier id, String title, ItemStack icon, int height) {
+        registry.add(new SkyblockRecipeCategory(id, Component.literal(title), icon, height));
+        registry.addWorkstations(CategoryIdentifier.of(id), EntryStacks.of(icon));
+    }
+
+    // REI 重载时保留全局展示生成器，已注册的生成器也要按当前开关过滤。
+    static String getNeuId(EntryStack<?> entry, boolean enabled) {
+        if (!enabled || !(entry.getValue() instanceof ItemStack stack)) {
+            return "";
+        }
+        return NeuIds.of(stack);
+    }
+
     @Override
     public void registerEntryRenderers(EntryRendererRegistry registry) {
+        if (!ConfigManager.reiTooltip.getValue()) return;
         registry.transformTooltip(VanillaEntryTypes.ITEM, (stack, point, tooltip) -> {
-            if (stack.getValue() instanceof ItemStack itemStack) {
-                String neuId = NeuIds.of(itemStack);
-                if (!neuId.isEmpty()) {
-                    tooltip.add(Component.literal("Skyblock ID: " + neuId).withStyle(ChatFormatting.DARK_AQUA));
-                    removeMinecraftSourceLine(tooltip);
-                    tooltip.add(Component.literal("Skyblock").withStyle(ChatFormatting.DARK_GRAY));
-                }
+            String neuId = getNeuId(stack, ConfigManager.reiTooltip.getValue());
+            if (!neuId.isEmpty()) {
+                tooltip.add(Component.literal("Skyblock ID: " + neuId).withStyle(ChatFormatting.DARK_AQUA));
+                removeMinecraftSourceLine(tooltip);
+                tooltip.add(Component.literal("Skyblock").withStyle(ChatFormatting.DARK_GRAY));
             }
             return tooltip;
         });
@@ -134,24 +165,27 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
 
     @Override
     public void registerTransferHandlers(TransferHandlerRegistry registry) {
-        registry.register(new SkyblockTransferHandler());
+        if (ConfigManager.reiTransfer.getValue()
+                && (ConfigManager.reiCrafting.getValue() || ConfigManager.reiNpcLocation.getValue())) {
+            registry.register(new SkyblockTransferHandler());
+        }
     }
 
     @Override
     public void registerDisplays(DisplayRegistry registry) {
-        if (registry.getGlobalDisplayGenerators().stream()
+        if (hasRecipes() && registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof SkyblockRecipeDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new SkyblockRecipeDisplayGenerator());
         }
-        if (registry.getGlobalDisplayGenerators().stream()
+        if (ConfigManager.reiNpcLocation.getValue() && registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof NpcTrackDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new NpcTrackDisplayGenerator());
         }
-        if (registry.getGlobalDisplayGenerators().stream()
+        if (ConfigManager.reiWiki.getValue() && registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof WikiDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new WikiDisplayGenerator());
         }
-        if (registry.getGlobalDisplayGenerators().stream()
+        if (ConfigManager.reiMobDrops.getValue() && registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof MobDropDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new MobDropDisplayGenerator());
         }
@@ -159,6 +193,9 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
 
     @Override
     public void registerEntries(EntryRegistry registry) {
+        if (!ConfigManager.reiItems.getValue()) {
+            return;
+        }
         registeredVersion = "";
         LOGGER.info("REI registerEntries: skyblock={}, loaded={}",
                 ToolList.isInSkyblock(), NeuItemRepository.INSTANCE.isLoaded());
@@ -180,12 +217,34 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     }
 
     /**
-     * 由客户端主初始化器调用。即使 REI 尚未发生首次 reload，也要先启动 NEU 数据加载
-     * 并注册 tick 钩子；否则 REI 会因为 Hypixel 不发送配方包而一直停留在未初始化状态。
+     * Hypixel 可能不发送配方包。初始化兼容独立于物品列表，其他 REI 插件也可以使用。
      */
     public static void bootstrap() {
-        ensureRefresh();
-        ensureTickHook();
+        // 提示和比较器也通过 NeuIds 查询属性碎片的内部 ID。
+        if (usesItemDataOnClient() || ConfigManager.reiComparator.getValue()) {
+            ensureRefresh();
+        }
+        if (ConfigManager.reiItems.getValue() || ConfigManager.reiRecipeSync.getValue()) {
+            ensureTickHook();
+        }
+    }
+
+    public static void onConfigChanged() {
+        recipeSyncVersion = null;
+        bootstrap();
+        if (ToolList.mc.level == null) {
+            return;
+        }
+        try {
+            // 列表替换会移除原有条目，让 REI 重新收集各插件的内容以恢复列表。
+            RoughlyEnoughItemsCoreClient.reloadPlugins(null, null);
+            if (ConfigManager.reiRecipeSync.getValue() && ToolList.isInSkyblock()) {
+                // 已手动重载，无需在下一个 tick 再发送空配方包。
+                recipeSyncVersion = NeuItemRepository.INSTANCE.version();
+            }
+        } catch (LinkageError error) {
+            LOGGER.warn("当前 REI 版本不支持立即重载，联动设置将在下次重载时生效", error);
+        }
     }
 
     private static void ensureRefresh() {
@@ -207,12 +266,17 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
         }
         tickHookRegistered = true;
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!ToolList.isInSkyblock()) {
+            boolean items = ConfigManager.reiItems.getValue();
+            boolean sync = ConfigManager.reiRecipeSync.getValue();
+            // 编辑期间可能反复切换选项，避免在保存前替换列表或发起同步。
+            if ((!items && !sync) || client.gui.screen() instanceof ConfigScreen || !ToolList.isInSkyblock()) {
                 return;
             }
             NeuItemRepository repository = NeuItemRepository.INSTANCE;
-            ensureRecipeSync(repository.version());
-            if (!repository.isLoaded() || repository.version().equals(registeredVersion)) {
+            if (sync) {
+                ensureRecipeSync(repository.version());
+            }
+            if (!items || !repository.isLoaded() || repository.version().equals(registeredVersion)) {
                 return;
             }
             rebuildEntries();
@@ -244,6 +308,10 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     }
 
     private static void rebuildEntries() {
+        if (!ConfigManager.reiItems.getValue()) {
+            rebuildScheduled = false;
+            return;
+        }
         rebuildEntries(EntryRegistry.getInstance());
     }
 
@@ -277,6 +345,9 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
                     }
                 }
 
+                if (!ConfigManager.reiItems.getValue()) {
+                    return;
+                }
                 registry.removeEntryIf(_ -> true);
                 registry.addEntries(stacks);
                 registry.refilter();
@@ -297,7 +368,7 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     }
 
     private static void registerGroups(CollapsibleEntryRegistry registry) {
-        if (registry == null) {
+        if (!ConfigManager.reiItems.getValue() || !ConfigManager.reiGroups.getValue() || registry == null) {
             return;
         }
         NeuItemRepository repository = NeuItemRepository.INSTANCE;
