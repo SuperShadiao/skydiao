@@ -12,6 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 
 import java.util.List;
@@ -35,10 +36,10 @@ public class NpcTrackDisplay implements Display {
         this.trackStack = new ItemStack(Items.COMPASS);
         this.trackStack.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Track " + npc.cleanName()).withStyle(ChatFormatting.GOLD));
-        this.trackStack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal(npc.locationText()).withStyle(ChatFormatting.GRAY),
-                Component.literal("点击 + 发送 /skydiao tracknpc track").withStyle(ChatFormatting.DARK_GRAY)
-        )));
+        Component location = Component.literal(npc.locationText()).withStyle(ChatFormatting.GRAY);
+        this.trackStack.set(DataComponents.LORE, new ItemLore(ConfigManager.reiTransfer.getValue()
+                ? List.of(location, Component.literal("点击 + 发送 /skydiao tracknpc track").withStyle(ChatFormatting.DARK_GRAY))
+                : List.of(location)));
     }
 
     public NeuItemRepository.NeuItem npc() {
