@@ -148,6 +148,7 @@ public class ConfigManager {
     public static final BooleanConfigOption mythologicalMobESP = new BooleanConfigOption("mythologicalmobesp", true);
     public static final BooleanConfigOption dianaSphinxAnswer = new BooleanConfigOption("dianasphinxanswer", false);
     public static final BooleanConfigOption dianaRareMobShare = new BooleanConfigOption("dianararemobshare", true);
+    public static final BooleanConfigOption dianaRareMobPublicShare = new BooleanConfigOption("dianararemobpublicshare", false);
     public static final TimeDelayOption dianaShareDelay = new TimeDelayOption("dianasharedelay", 0);
     public static final BooleanConfigOption dianaWarpSuggestion = new BooleanConfigOption("dianawarpsuggestion", false);
     public static final BooleanConfigOption dianaWarpAuto = new BooleanConfigOption("dianawarpauto", false);
@@ -522,7 +523,8 @@ public class ConfigManager {
             )),
             Map.entry("foraging", List.of(galateashulker, treeProgress, autoReel, autoReelAutoAim, torrhusCanyonHelper, safariBoardcastHotspot, safariBoardcastTradeNPC, safariRenderTargetESP, floorDroppingRender)),
             Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest, gardenPlots, gardenPlotsCloseScreen)),
-            Map.entry("diana", List.of(dianaHelper, mythologicalMobESP, dianaSphinxAnswer, dianaRareMobShare, dianaShareDelay, dianaWarpSuggestion, dianaWarpAuto, dianaWarpOnShare,
+            Map.entry("diana", List.of(dianaHelper, mythologicalMobESP, dianaSphinxAnswer,
+                    dianaRareMobShare, dianaRareMobPublicShare, dianaShareDelay, dianaWarpSuggestion, dianaWarpAuto, dianaWarpOnShare,
                     dianaWarpHub, dianaWarpCastle, dianaWarpCrypt, dianaWarpDa, dianaWarpWizard, dianaWarpStonks)),
             Map.entry("fishing", List.of(hotspotrender, autogg, lotusAtollHelper, fishingBigFishRender, fishingBigFishTip)),
             Map.entry("dungeon", List.of(dungeonRenderDangerousEnemy, dungeonKeyRender, dungeonKeyNotification, dungeonRenderTraps, necronLadderNotification,

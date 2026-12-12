@@ -41,6 +41,8 @@ import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -540,7 +542,7 @@ public class DianaHelperListener extends AbstractListener {
      * 只有 1.5 秒内同时出现才认为匹配成功。
      */
     private void handleDugOutRareMob(String message, long now) {
-        if (!ConfigManager.dianaRareMobShare.getValue()) {
+        if (!ConfigManager.dianaRareMobShare.getValue() && !ConfigManager.dianaRareMobPublicShare.getValue()) {
             return;
         }
         Matcher matcher = DUG_OUT_RARE_MOB_PATTERN.matcher(message);
@@ -594,7 +596,7 @@ public class DianaHelperListener extends AbstractListener {
     }
 
     private void shareRareMob(Entity entity, String mobName) {
-        if (!isEnabled() || !ConfigManager.dianaRareMobShare.getValue() || !PartyManager.isInParty()) {
+        if (!isEnabled()) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -602,37 +604,51 @@ public class DianaHelperListener extends AbstractListener {
         if (lastSent != null && now - lastSent < RARE_MOB_DEDUPE_MS) {
             return;
         }
-        String serverId = currentServerId();
-        if (serverId == null) {
-            logger.debug("[Diana] 当前服务器ID未知, 暂不分享稀有怪 {}", mobName);
-            return;
-        }
+
         BlockPos pos = entity.blockPosition();
-        int sign = Sign.gen(signContent(serverId, pos.getX(), pos.getY(), pos.getZ(), mobName));
-        if (sign < 0) {
+        boolean sharePublicly = ConfigManager.dianaRareMobPublicShare.getValue();
+        String partySign = canShareWithParty() ? createPartySign(pos, mobName) : null;
+        if (!sharePublicly && partySign == null) {
             return;
         }
         sharedRareEntities.put(entity.getId(), now);
-        String signText = Sign.format(sign);
-        // 记录签名，稍后怪死亡时用同 sign 通知队友移除 waypoint
-        trackedSharedMobs.put(entity.getId(), new TrackedMob(entity, signText, now));
-        String message = "/pc [SkyDiao] Diana " + pos.getX() + " " + pos.getY() + " " + pos.getZ()
-                + " | " + mobName + " | SDS" + signText;
-        int delay = Math.max(0, Math.min(1000, ConfigManager.dianaShareDelay.getValue()));
-        if (delay <= 0) {
-            sendTrackedMessage(message);
+
+        ClientLevel level = mc.level;
+        String coordinates = pos.getX() + " " + pos.getY() + " " + pos.getZ();
+        Runnable send = () -> {
+            if (mc.level != level || !isEnabled()) {
+                return;
+            }
+            // 公开消息只发送一次，回显重试和死亡通知仅用于组队分享。
+            if (sharePublicly && ConfigManager.dianaRareMobPublicShare.getValue()) {
+                ToolList.sendChatMessage("/ac " + mobName + " " + coordinates);
+            }
+            if (partySign != null && canShareWithParty()) {
+                trackedSharedMobs.put(entity.getId(), new TrackedMob(entity, partySign, System.currentTimeMillis()));
+                sendTrackedMessage("/pc [SkyDiao] Diana " + coordinates + " | " + mobName + " | SDS" + partySign);
+            }
+        };
+        int delay = Math.clamp(ConfigManager.dianaShareDelay.getValue(), 0, 1000);
+        if (delay == 0) {
+            send.run();
         } else {
-            ToolList.addThreadedTask(() -> {
-                try {
-                    Thread.sleep(delay);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-                mc.execute(() -> sendTrackedMessage(message));
-            }, null);
+            CompletableFuture.delayedExecutor(delay, TimeUnit.MILLISECONDS, mc::execute).execute(send);
         }
         logger.debug("[Diana] 分享稀有怪 {} @{}", mobName, pos);
+    }
+
+    private static boolean canShareWithParty() {
+        return ConfigManager.dianaRareMobShare.getValue() && PartyManager.isInParty();
+    }
+
+    private String createPartySign(BlockPos pos, String mobName) {
+        String serverId = currentServerId();
+        if (serverId == null) {
+            logger.debug("[Diana] 当前服务器ID未知, 暂不向队伍分享稀有怪 {}", mobName);
+            return null;
+        }
+        int sign = Sign.gen(signContent(serverId, pos.getX(), pos.getY(), pos.getZ(), mobName));
+        return sign < 0 ? null : Sign.format(sign);
     }
 
     private Entity findRareMobEntity(String mobName) {
@@ -846,7 +862,7 @@ public class DianaHelperListener extends AbstractListener {
                 continue;
             }
             iterator.remove();
-            if (!isEnabled() || !ConfigManager.dianaRareMobShare.getValue() || !PartyManager.isInParty()) {
+            if (!isEnabled() || !canShareWithParty()) {
                 continue;
             }
             sendTrackedMessage("/pc [SkyDiao] Mob died | RM" + tracked.sign);

@@ -1381,12 +1381,16 @@
       "description": "§e开启后, 自动回答 Sphinx 提出的问题"
     },
     "dianararemobshare": {
-      "configname": "§eDiana 稀有怪坐标共享",
+      "configname": "§eDiana稀有怪坐标共享：组队",
       "description": "§e挖到 Sphinx/Inquisitor/Manticore/King Minos 时用 /pc 分享带签名的坐标, 同时接收并校验队友的分享; 靠近5格或60秒后移除"
+    },
+    "dianararemobpublicshare": {
+      "configname": "§eDiana稀有怪坐标共享：公开",
+      "description": "§e挖到 Sphinx、Minos Inquisitor、Manticore 或 King Minos 时，用 /ac 在公共聊天中发送怪物名称和坐标，无需组队"
     },
     "dianasharedelay": {
       "configname": "§eDiana 分享延迟 (毫秒)",
-      "description": "§e挖到稀有怪后延迟多少毫秒再发送 /pc 分享消息, 取值范围 0~1000, 0 为立即发送"
+      "description": "§e组队和公开分享共用此延迟，取值范围 0~1000 毫秒，0 为立即发送"
     },
     "dianawarpsuggestion": {
       "configname": "§eDiana 挖宝 warp 建议",
