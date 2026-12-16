@@ -15,6 +15,7 @@ public class ConfigOption<T> {
     protected final String name;
     protected final T defaultValue;
     protected T value;
+    private boolean locked;
 
     public ConfigOption(String name, T defaultValue) {
         this.name = name;
@@ -100,6 +101,14 @@ public class ConfigOption<T> {
 
     public boolean isDefaultValue() {
         return Objects.equals(defaultValue, value);
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+    }
+
+    public boolean isLocked() {
+        return locked;
     }
 
     public record ModDepends(String modId, String requiredVersion, String downloadUrl) { }

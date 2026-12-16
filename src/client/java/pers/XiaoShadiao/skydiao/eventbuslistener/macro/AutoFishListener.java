@@ -478,6 +478,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     private ArmorStand fishHookCarrier;
     private Entity lockedHookedEntity;
     private FishingHook fakeFishHook;
+    private int hookedEntityTick;
     private int failedToSimulateTick;
     private int failedToSimulateCounter;
     private Vec3 lastRecordFishHookMotion;
@@ -538,8 +539,15 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
             E2AMappingListener.MobInfo mobInfo = e2AMappingListener.getMobInfo(hooked.asLivingEntity());
             if ((mobInfo != null && mobInfo.armorStand.getName().getString().contains("❤") /* 包含❤符号证明是海怪, 自动重抛 */) || (hooked instanceof LivingEntity livingEntity && livingEntity.getMaxHealth() >= 500_000_000)) {
                 lockedHookedEntity = hooked;
-                triggerFishHook();
+                if(hookedEntityTick < 5) {
+                    hookedEntityTick++;
+                } else {
+                    hookedEntityTick = 0;
+                    triggerFishHook();
+                }
             }
+        } else {
+            hookedEntityTick = 0;
         }
 
         if(mc.player.fishing.onGround()) {

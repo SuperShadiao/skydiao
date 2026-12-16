@@ -392,6 +392,10 @@ public class PathFinderV2Executor extends AbstractListener implements IMacro {
         return isThreadRunning;
     }
 
+    public boolean isPaused() {
+        return isPaused;
+    }
+
     private static final class RePathInfo {
         private final BlockPos from;
         private final BlockPos to;

@@ -2,7 +2,6 @@ package pers.XiaoShadiao.skydiao.eventbuslistener;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -10,7 +9,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
-import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCatalog;
 import pers.XiaoShadiao.skydiao.utils.accessory.AccessoryCollectionCache;
@@ -48,8 +46,6 @@ public class AccessoryTooltipListener extends AbstractListener {
     @Override
     public void registerListeners() {
         ItemTooltipCallback.EVENT.register(this::onItemTooltip);
-        ClientReceiveMessageEvents.GAME.register(this::onMessage);
-        ClientReceiveMessageEvents.GAME_CANCELED.register(this::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!ToolList.isInSkyblock()) {
                 return;
@@ -57,17 +53,6 @@ public class AccessoryTooltipListener extends AbstractListener {
             AccessoryCollectionCache.INSTANCE.captureCurrentScreen();
             AccessoryCollectionCache.INSTANCE.flushIfDirty();
         });
-    }
-
-    private void onMessage(Component message, boolean overlay) {
-        if (overlay) {
-            return;
-        }
-        String text = ToolList.getInstance().deleteColorCode(message.getString());
-        String profileId = PlayerProfileStore.parseProfileId(text);
-        if (profileId != null) {
-            AccessoryCollectionCache.INSTANCE.setProfileId(profileId);
-        }
     }
 
     private void onItemTooltip(ItemStack stack, Item.TooltipContext context, TooltipFlag flag, List<Component> lines) {

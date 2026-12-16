@@ -44,6 +44,7 @@ public class ConfigManager {
 
     public static final File config_folder = Paths.get(ToolList.mc.gameDirectory.getPath(), "config", "小沙雕_config", "skydiao").toFile();
     public static final File configFile = getCustomConfigFileName("config.json");
+    public static final File configExtraData = getCustomConfigFileName("configExtraData.json");
 
     public static final File configResetFlag = getCustomConfigFileName("configResetFlag.json");
     public static final File musicGetter = new File(ToolList.mc.gameDirectory, "musicgetter.exe");
@@ -366,6 +367,8 @@ public class ConfigManager {
     public static final DoubleConfigOption etherwarpCannotWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcannotwarppreviewcoloralpha", 1d);
     public static final BooleanConfigOption f7MaxorCrystalESP = new BooleanConfigOption("f7maxorcrystalesp", true);
     public static final BooleanConfigOption petLevelRender = new BooleanConfigOption("petlevelrender", true);
+    public static final BooleanConfigOption wolfSlayerSolver = new BooleanConfigOption("wolfslayersolver", true);
+    public static final BooleanConfigOption preventMoveAfterDeath = new BooleanConfigOption("preventmoveafterdeath", false);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
     public static final StringConfigOption dungeonf7msgbotsimonsaysstart = new StringConfigOption("dungeonf7msgbotsimonsaysstart", "Simon Says开始咯!");
@@ -495,7 +498,9 @@ public class ConfigManager {
                     highSpeedDownload, openAutoClickAction,
                     openAllAutoClickKeybindAction, openClearStashCommand,
                     enchantTableSuperPairHelper, enchantedBookPreview, petLevelRender,
-                    etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha
+                    etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha,
+
+                    preventMoveAfterDeath
             )),
             Map.entry("寻路系统", List.of(pfAllowBreak, pfAllowPlace, pfStopWhenTP, pfTimeout, pathfinderallowbreakwhengetslowmining, pfXRay)),
             Map.entry("自动类", List.of(macroReplay, macroReplaySelfCleaning, autoEnchantTableGame, autoHarp,
@@ -518,7 +523,7 @@ public class ConfigManager {
                     slayerTogether,
                     isleVolcanoFinder, isleVolcanoFinderCataOnlyMode, isleDupServerTip,
                     endIslandDragonESPListener, endermanSlayerBeaconESP, endermanSlayerEyeESP,
-                    blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP
+                    blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP, wolfSlayerSolver
             )),
             Map.entry("foraging", List.of(galateashulker, treeProgress, autoReel, autoReelAutoAim, torrhusCanyonHelper, safariBoardcastHotspot, safariBoardcastTradeNPC, safariRenderTargetESP, floorDroppingRender)),
             Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest, gardenPlots, gardenPlotsCloseScreen)),
@@ -595,6 +600,7 @@ public class ConfigManager {
 
     public static void saveConfig() {
         JsonObject jo = new JsonObject();
+        JsonObject extraDataJo = new JsonObject();
         for (ConfigOption<?> option : optionList) {
             if (option instanceof ActionConfigOption) {
                 continue;
@@ -607,9 +613,16 @@ public class ConfigManager {
                 case Double value2 -> jo.addProperty(option.getName(), value2);
                 default -> throw new IllegalArgumentException("Unknown config option type " + value.getClass() + " in option " + option.getName());
             }
+            JsonObject extraDataJo2 = new JsonObject();
+            if(option instanceof BooleanConfigOption booleanConfigOption) {
+                extraDataJo2.addProperty("keyCode", booleanConfigOption.getKeyCode());
+            }
+            extraDataJo2.addProperty("locked", option.isLocked());
+            extraDataJo.add(option.getName(), extraDataJo2);
         }
         try {
             FileUtils.writeStringToFile(configFile, jo.toString(), StandardCharsets.UTF_8);
+            FileUtils.writeStringToFile(configExtraData, extraDataJo.toString(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -649,6 +662,8 @@ public class ConfigManager {
                             stringOption.setValue(jo.get(option.getName()).getAsString());
                         } else if (option instanceof IntConfigOption intgOption) {
                             intgOption.setValue(jo.get(option.getName()).getAsInt());
+                        } else if (option instanceof DoubleConfigOption doubleOption) {
+                            doubleOption.setValue(jo.get(option.getName()).getAsDouble());
                         }
                     } catch (Exception e) {
                         e.printStackTrace();
@@ -661,6 +676,20 @@ public class ConfigManager {
         } catch (Exception e) {
             e.printStackTrace();
         }
+        try {
+            JsonObject jo = JsonParser.parseString(FileUtils.readFileToString(configExtraData, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (ConfigOption<?> option : optionList) {
+                if (jo.has(option.getName())) {
+                    try {
+                        JsonObject extraData = jo.get(option.getName()).getAsJsonObject();
+                        if (option instanceof BooleanConfigOption booleanOption) {
+                            booleanOption.setKeyCode(extraData.get("keyCode").getAsInt());
+                        }
+                        option.setLocked(extraData.get("locked").getAsBoolean());
+                    } catch (Exception ignored) {}
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     public static final File capeFolder;

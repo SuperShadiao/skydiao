@@ -67,13 +67,17 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
         registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.KAT_ID,
                 Component.literal("Kat Upgrade"), katIcon, 64));
         registry.add(new NpcTrackCategory());
-        registry.add(new WikiCategory());
         registry.add(new MobDropCategory());
+        registry.add(new ReforgeCategory());
+        // Wiki 最后注册，保证它排在 REI 分类列表末尾
+        registry.add(new WikiCategory());
 
         registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID),
                 EntryStacks.of(new ItemStack(Items.COMPASS)));
         registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID),
                 EntryStacks.of(new ItemStack(Items.BOOK)));
+        registry.addWorkstations(CategoryIdentifier.of(ReforgeDisplay.CATEGORY_ID),
+                EntryStacks.of(new ItemStack(Items.ANVIL)));
         registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.CRAFTING_ID), EntryStacks.of(craftingIcon));
         registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.FORGE_ID), EntryStacks.of(forgeIcon));
         registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.NPC_SHOP_ID), EntryStacks.of(npcShopIcon));
@@ -154,6 +158,10 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
         if (registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof MobDropDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new MobDropDisplayGenerator());
+        }
+        if (registry.getGlobalDisplayGenerators().stream()
+                .noneMatch(generator -> generator instanceof ReforgeDisplayGenerator)) {
+            registry.registerGlobalDisplayGenerator(new ReforgeDisplayGenerator());
         }
     }
 

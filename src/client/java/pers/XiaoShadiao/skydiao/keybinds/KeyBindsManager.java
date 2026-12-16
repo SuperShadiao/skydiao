@@ -32,6 +32,15 @@ public class KeyBindsManager {
     public static final KeyMapping toggleAutoUseFireVeilWand = new KeyMapping("key.category.skydiao.toggleAutoUseFireVeilWand", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
     public static final KeyMapping useFireVeilWandItem = new KeyMapping("key.category.skydiao.useFireVeilWandItem", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
 
+    /** Leap 菜单四个主按钮的快捷按键（左上/右上/左下/右下）。 */
+    public static final KeyMapping leapTopLeft = new KeyMapping("key.category.skydiao.leapTopLeft", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+    public static final KeyMapping leapTopRight = new KeyMapping("key.category.skydiao.leapTopRight", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+    public static final KeyMapping leapBottomLeft = new KeyMapping("key.category.skydiao.leapBottomLeft", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+    public static final KeyMapping leapBottomRight = new KeyMapping("key.category.skydiao.leapBottomRight", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+    /** Leap 菜单两个推荐槽位的快捷按键（左/右）。 */
+    public static final KeyMapping leapRecommendLeft = new KeyMapping("key.category.skydiao.leapRecommendLeft", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+    public static final KeyMapping leapRecommendRight = new KeyMapping("key.category.skydiao.leapRecommendRight", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+
     public static void registerKeyBinds() {
         Register.execRegister(KeyBindsManager.class, KeyMapping.class, KeyMappingHelper::registerKeyMapping);
     }

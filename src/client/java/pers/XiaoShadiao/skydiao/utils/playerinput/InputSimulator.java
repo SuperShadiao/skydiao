@@ -21,6 +21,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.mixin.client.MixinMultiPlayerGameModeDestroyBlockDelayAccessor;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
@@ -47,11 +48,17 @@ public class InputSimulator {
 
     private static AimHelper currentAimingInstance;
 
+    private static final boolean dangerousOption = false;
+
     static {
         leftClickThread = new Thread(() -> clicker(InputSimulator::pressLeftClick, InputSimulator::releaseLeftClick), "Left Clicker Thread");
         leftClickThread.start();
         rightClickThread = new Thread(() -> clicker(InputSimulator::pressRightClick, InputSimulator::releaseRightClick), "Right Clicker Thread");
         rightClickThread.start();
+
+        if(!ToolList.getInstance().isDevEnvironment() && dangerousOption) {
+            throw new AssertionError();
+        }
     }
 
     private static void clicker(Runnable press, Runnable release) {
@@ -220,7 +227,7 @@ public class InputSimulator {
     }
 
     public static void consumeDoNothing() {
-        if (!mc.options.keyUse.isDown() && !isMouseRightHolding && mc.player.isUsingItem()) {
+        if (!mc.options.keyUse.isDown() && !isMouseRightHolding && (dangerousOption || mc.player.isUsingItem())) {
             mc.gameMode.releaseUsingItem(mc.player);
         }
 
@@ -707,4 +714,7 @@ public class InputSimulator {
         return activeDirections;
     }
 
+    public static void cancelReleaseUsingItem(CallbackInfo ci) {
+        if(!dangerousOption) ci.cancel();
+    }
 }

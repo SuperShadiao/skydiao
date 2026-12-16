@@ -21,7 +21,8 @@ public class RandomTips {
             "可以使用/skydiaomusic来在客户端内听音乐!",
             "可以使用/skydiaofp打开Party Finder菜单来查找或开放你的地牢/钓鱼等队伍, 也可以使用快捷键(设置)快速打开Party Finder菜单!",
             "可以使用/skydiao waypoint创建自己的Waypoint, 还可以分享给别人使用哦!",
-            "可以使用/skydiao autocombineenchantedbook清理你那些打地牢拿的一堆附魔书!"
+            "可以使用/skydiao autocombineenchantedbook清理你那些打地牢拿的一堆附魔书!",
+            "可以使用/skydiao fairysoul来快速寻找仙女魂!"
     };
 
     public static String getRandomTip() {

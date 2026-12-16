@@ -50,6 +50,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -103,6 +104,11 @@ public final class NeuItemRepository {
     private volatile Map<String, Map<String, PetNum>> petNumbers = Map.of();
     private volatile List<Shard> shards = List.of();
     private volatile Map<String, String> shardByKey = Map.of();
+    private volatile Map<String, List<NeuItem>> itemsByType = Map.of();
+    private volatile Map<String, Reforge> reforgesById = Map.of();
+    private volatile Map<String, Reforge> reforgesByStone = Map.of();
+    private volatile Map<String, List<Reforge>> reforgesByInternalName = Map.of();
+    private volatile Map<String, List<Reforge>> reforgesByItemType = Map.of();
     private volatile Manifest manifest;
     private volatile CompletableFuture<Void> refreshFuture;
     private final List<Runnable> loadListeners = new CopyOnWriteArrayList<>();
@@ -226,6 +232,11 @@ public final class NeuItemRepository {
             petNumbers = Map.of();
             shards = List.of();
             shardByKey = Map.of();
+            itemsByType = Map.of();
+            reforgesById = Map.of();
+            reforgesByStone = Map.of();
+            reforgesByInternalName = Map.of();
+            reforgesByItemType = Map.of();
             manifest = null;
             return;
         }
@@ -249,12 +260,14 @@ public final class NeuItemRepository {
             }
             items = Map.copyOf(loaded);
             internalNamesByDisplayName = buildDisplayNameIndex(items);
+            itemsByType = buildItemsByType(items);
 
             loadRecipes(zipFile);
             loadOverlayColors(zipFile);
             loadParents(zipFile);
             loadPetNumbers(zipFile);
             loadShards(zipFile);
+            loadReforges(zipFile);
 
             JsonObject manifestRoot = readJson(zipFile, "manifest.json");
             if (manifestRoot != null) {
@@ -262,9 +275,10 @@ public final class NeuItemRepository {
             }
         }
 
-        log.info("NEU 数据已加载: {} 物品, {} 配方, {} 怪物掉落, {} 覆盖层颜色, {} 折叠组, {} 宠物, {} 碎片",
+        log.info("NEU 数据已加载: {} 物品, {} 配方, {} 怪物掉落, {} 覆盖层颜色, {} 折叠组, {} 宠物, {} 碎片, {} 前缀 ({} 石头)",
                 items.size(), recipes.size(), mobDropRecipes.size(), overlayColors.size(),
-                parents.size(), petNumbers.size(), shards.size());
+                parents.size(), petNumbers.size(), shards.size(),
+                reforgesById.size(), reforgesByStone.size());
         notifyLoadListeners();
     }
 
@@ -580,6 +594,223 @@ public final class NeuItemRepository {
         }
         shards = List.copyOf(loaded);
         shardByKey = Map.copyOf(keys);
+    }
+
+    // ------------------------------------------------------------------
+    // Reforge
+    // ------------------------------------------------------------------
+
+    private void loadReforges(ZipFile zipFile) throws IOException {
+        List<Reforge> all = new ArrayList<>();
+
+        JsonObject basic = readJson(zipFile, "constants/reforges.json");
+        if (basic != null) {
+            for (Map.Entry<String, JsonElement> entry : basic.entrySet()) {
+                if (entry.getValue().isJsonObject()) {
+                    all.add(parseReforge(entry.getKey(), entry.getValue().getAsJsonObject(), null));
+                }
+            }
+        }
+
+        JsonObject stones = readJson(zipFile, "constants/reforgestones.json");
+        if (stones != null) {
+            for (Map.Entry<String, JsonElement> entry : stones.entrySet()) {
+                if (entry.getValue().isJsonObject()) {
+                    all.add(parseReforge(entry.getKey(), entry.getValue().getAsJsonObject(), entry.getKey()));
+                }
+            }
+        }
+
+        if (all.isEmpty()) {
+            reforgesById = Map.of();
+            reforgesByStone = Map.of();
+            reforgesByInternalName = Map.of();
+            reforgesByItemType = Map.of();
+            return;
+        }
+
+        Map<String, Reforge> byId = new HashMap<>();
+        Map<String, Reforge> byStone = new HashMap<>();
+        Map<String, List<Reforge>> byInternalName = new HashMap<>();
+        Map<String, List<Reforge>> byItemType = new HashMap<>();
+
+        for (Reforge reforge : all) {
+            byId.putIfAbsent(reforge.id(), reforge);
+            if (reforge.stoneId() != null) {
+                byStone.put(reforge.stoneId(), reforge);
+            }
+            for (Reforge.Eligibility eligibility : reforge.eligibility()) {
+                if (eligibility instanceof Reforge.Eligibility.InternalName internalName) {
+                    byInternalName.computeIfAbsent(internalName.internalName(), ignored -> new ArrayList<>())
+                            .add(reforge);
+                } else if (eligibility instanceof Reforge.Eligibility.ItemType itemType) {
+                    for (String resolved : resolveItemTypes(itemType.itemType())) {
+                        List<Reforge> list = byItemType.computeIfAbsent(resolved, ignored -> new ArrayList<>());
+                        if (!list.contains(reforge)) {
+                            list.add(reforge);
+                        }
+                    }
+                }
+            }
+        }
+
+        reforgesById = Map.copyOf(byId);
+        reforgesByStone = Map.copyOf(byStone);
+        reforgesByInternalName = freezeReforgeMap(byInternalName);
+        reforgesByItemType = freezeReforgeMap(byItemType);
+    }
+
+    private static Reforge parseReforge(String key, JsonObject json, String stoneId) {
+        String name = getString(json, "reforgeName");
+        if (name == null || name.isBlank()) {
+            name = key;
+        }
+        String nbtModifier = getString(json, "nbtModifier");
+        String id = nbtModifier == null || nbtModifier.isBlank()
+                ? name.toLowerCase(Locale.ROOT)
+                : nbtModifier;
+
+        JsonElement eligibilityElement = json.get("allowOn");
+        if (eligibilityElement == null || eligibilityElement.isJsonNull()) {
+            eligibilityElement = json.get("itemTypes");
+        }
+
+        return new Reforge(
+                name,
+                stoneId,
+                id,
+                readStringList(json.getAsJsonArray("requiredRarities")),
+                parseEligibility(eligibilityElement),
+                readDoubleMap(json.getAsJsonObject("reforgeCosts")),
+                readAbilityMap(json.get("reforgeAbility")),
+                readStatsMap(json.getAsJsonObject("reforgeStats"))
+        );
+    }
+
+    /**
+     * 解析 {@code itemTypes} / {@code allowOn}：字符串（可含 {@code /}）、数组、或限定具体物品的对象。
+     */
+    private static List<Reforge.Eligibility> parseEligibility(JsonElement element) {
+        List<Reforge.Eligibility> result = new ArrayList<>();
+        if (element == null || element.isJsonNull()) {
+            return result;
+        }
+        if (element.isJsonPrimitive()) {
+            for (String segment : element.getAsString().split("/")) {
+                String type = segment.trim();
+                if (!type.isEmpty()) {
+                    result.add(new Reforge.Eligibility.ItemType(type));
+                }
+            }
+            return result;
+        }
+        if (element.isJsonArray()) {
+            for (JsonElement child : element.getAsJsonArray()) {
+                if (!child.isJsonObject()) {
+                    continue;
+                }
+                JsonObject object = child.getAsJsonObject();
+                String itemType = getString(object, "itemType");
+                if (itemType != null && !itemType.isBlank()) {
+                    result.add(new Reforge.Eligibility.ItemType(itemType));
+                    continue;
+                }
+                String internalName = getString(object, "internalName");
+                if (internalName != null && !internalName.isBlank()) {
+                    result.add(new Reforge.Eligibility.InternalName(internalName));
+                    continue;
+                }
+                String minecraftId = getString(object, "minecraftId");
+                if (minecraftId != null && !minecraftId.isBlank()) {
+                    result.add(new Reforge.Eligibility.VanillaItem(minecraftId));
+                }
+            }
+            return result;
+        }
+        if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            for (String internalName : readStringList(object.getAsJsonArray("internalName"))) {
+                result.add(new Reforge.Eligibility.InternalName(internalName));
+            }
+            for (String itemId : readStringList(object.getAsJsonArray("itemId"))) {
+                result.add(new Reforge.Eligibility.VanillaItem(itemId));
+            }
+        }
+        return result;
+    }
+
+    private static Map<String, String> readAbilityMap(JsonElement element) {
+        if (element == null || element.isJsonNull()) {
+            return Map.of();
+        }
+        if (element.isJsonPrimitive()) {
+            return Map.of("*", element.getAsString());
+        }
+        if (!element.isJsonObject()) {
+            return Map.of();
+        }
+        Map<String, String> result = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+            if (entry.getValue().isJsonPrimitive()) {
+                result.put(entry.getKey().toUpperCase(Locale.ROOT), entry.getValue().getAsString());
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static Map<String, Map<String, Double>> readStatsMap(JsonObject object) {
+        if (object == null) {
+            return Map.of();
+        }
+        boolean rarityMapped = object.keySet().stream().anyMatch(NeuItemRepository::isRarityName);
+        if (!rarityMapped) {
+            return Map.of("*", readDoubleMap(object));
+        }
+        Map<String, Map<String, Double>> result = new HashMap<>();
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            if (entry.getValue().isJsonObject()) {
+                result.put(entry.getKey().toUpperCase(Locale.ROOT),
+                        readDoubleMap(entry.getValue().getAsJsonObject()));
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static boolean isRarityName(String value) {
+        return switch (value.toUpperCase(Locale.ROOT)) {
+            case "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE",
+                    "SPECIAL", "VERY_SPECIAL", "SUPREME" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * 展开 NEU 数据里的复合物品类型，并附带地牢变体。
+     */
+    private static List<String> resolveItemTypes(String itemType) {
+        String normalized = itemType.replace('_', ' ').trim().toUpperCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            return List.of();
+        }
+        List<String> base = switch (normalized) {
+            case "SWORD" -> List.of("SWORD", "GAUNTLET", "LONG SWORD", "FISHING WEAPON");
+            case "ARMOR" -> List.of("CHESTPLATE", "LEGGINGS", "HELMET", "BOOTS");
+            case "EQUIPMENT" -> List.of("CLOAK", "BRACELET", "NECKLACE", "BELT", "GLOVES");
+            case "ROD" -> List.of("FISHING ROD", "FISHING WEAPON");
+            default -> List.of(normalized);
+        };
+        List<String> resolved = new ArrayList<>(base.size() * 2);
+        for (String type : base) {
+            resolved.add(type);
+            resolved.add("DUNGEON " + type);
+        }
+        return resolved;
+    }
+
+    private static Map<String, List<Reforge>> freezeReforgeMap(Map<String, List<Reforge>> map) {
+        Map<String, List<Reforge>> copy = new HashMap<>(map.size());
+        map.forEach((key, value) -> copy.put(key, List.copyOf(value)));
+        return Map.copyOf(copy);
     }
 
     private void notifyLoadListeners() {
@@ -923,6 +1154,67 @@ public final class NeuItemRepository {
         return key == null ? null : shardByKey.get(key.toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * 物品可打的全部 Reforge 前缀：先按 internalName 精确限定，再按物品类型（含地牢变体）。
+     */
+    public List<Reforge> reforgesFor(NeuItem item) {
+        if (item == null) {
+            return List.of();
+        }
+        Set<Reforge> result = new LinkedHashSet<>(
+                reforgesByInternalName.getOrDefault(item.internalName(), List.of()));
+        String type = item.itemType();
+        if (!type.isEmpty()) {
+            result.addAll(reforgesByItemType.getOrDefault(type, List.of()));
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * 石头物品对应的 Reforge；不是 Reforge 石头时返回 null。
+     */
+    public Reforge reforgeForStone(String internalName) {
+        return internalName == null ? null : reforgesByStone.get(internalName);
+    }
+
+    public List<Reforge> reforges() {
+        return List.copyOf(reforgesById.values());
+    }
+
+    /**
+     * 某个前缀可以打上的物品，用于石头用途视图的输入槽。
+     *
+     * @param limit 最多返回多少个物品，避免 REI 槽位里塞入整类物品
+     */
+    public List<NeuItem> eligibleItems(Reforge reforge, int limit) {
+        if (reforge == null) {
+            return List.of();
+        }
+        List<NeuItem> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Reforge.Eligibility eligibility : reforge.eligibility()) {
+            if (eligibility instanceof Reforge.Eligibility.InternalName internalName) {
+                NeuItem item = items.get(internalName.internalName());
+                if (item != null && seen.add(item.internalName())) {
+                    result.add(item);
+                }
+            } else if (eligibility instanceof Reforge.Eligibility.ItemType itemType) {
+                for (String resolved : resolveItemTypes(itemType.itemType())) {
+                    for (NeuItem item : itemsByType.getOrDefault(resolved, List.of())) {
+                        if (seen.add(item.internalName())) {
+                            result.add(item);
+                        }
+                    }
+                }
+            }
+        }
+        result.sort(Comparator.comparing(item -> stripColors(item.displayName()), String.CASE_INSENSITIVE_ORDER));
+        if (limit > 0 && result.size() > limit) {
+            return List.copyOf(result.subList(0, limit));
+        }
+        return List.copyOf(result);
+    }
+
     private static final String[] PET_RARITIES = {
             "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL", "VERY_SPECIAL"
     };
@@ -968,6 +1260,22 @@ public final class NeuItemRepository {
             text = text.replace("{" + i + "}", numbers.lowOther().get(i) + " ➡ " + numbers.highOther().get(i));
         }
         return text;
+    }
+
+    /**
+     * 按 lore 最后一行的物品类型（如 {@code SWORD}、{@code DUNGEON SWORD}）建索引，供 Reforge 查询使用。
+     */
+    private static Map<String, List<NeuItem>> buildItemsByType(Map<String, NeuItem> loaded) {
+        Map<String, List<NeuItem>> index = new HashMap<>();
+        for (NeuItem item : loaded.values()) {
+            String type = item.itemType();
+            if (!type.isEmpty()) {
+                index.computeIfAbsent(type, ignored -> new ArrayList<>()).add(item);
+            }
+        }
+        Map<String, List<NeuItem>> frozen = new HashMap<>(index.size());
+        index.forEach((key, value) -> frozen.put(key, List.copyOf(value)));
+        return Map.copyOf(frozen);
     }
 
     private static Map<String, List<String>> buildDisplayNameIndex(Map<String, NeuItem> loaded) {
@@ -1206,6 +1514,8 @@ public final class NeuItemRepository {
                           List<String> info, Integer x, Integer y, Integer z, String island,
                           JsonObject nbt) {
 
+        private static final Pattern OBFUSCATED_TEXT = Pattern.compile("§[kK].*?(§[0-9a-fA-FrR]|$)");
+
         static NeuItem from(JsonObject json) {
             return new NeuItem(
                     getString(json, "internalname"),
@@ -1241,6 +1551,26 @@ public final class NeuItemRepository {
             String name = displayName == null ? internalName : displayName.replaceAll("§.", "");
             name = name.replaceAll("\\s*\\((Rift\\s+)?NPC\\)\\s*$", "").trim();
             return name.isEmpty() ? internalName : name;
+        }
+
+        /**
+         * 物品类型，取自 lore 最后一行（如 {@code §9§lLEGENDARY DUNGEON SWORD} → {@code DUNGEON SWORD}）。
+         * 没有类型信息时返回空串。
+         */
+        public String itemType() {
+            if (lore == null || lore.isEmpty()) {
+                return "";
+            }
+            String last = lore.getLast();
+            if (last == null || last.isBlank()) {
+                return "";
+            }
+            String cleaned = OBFUSCATED_TEXT.matcher(last).replaceAll("").trim();
+            int space = cleaned.indexOf(' ');
+            if (space < 0) {
+                return "";
+            }
+            return cleaned.substring(space + 1).trim();
         }
     }
 

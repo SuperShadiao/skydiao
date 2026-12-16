@@ -1,7 +1,6 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener.garden;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -9,13 +8,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
-import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.garden.GardenPlotsCache;
@@ -38,8 +35,6 @@ public class GardenPlotsListener extends AbstractListener {
     public void registerListeners() {
         ScreenEvents.AFTER_INIT.register(this::onScreenInit);
         CustomFabricEvents.ON_RENDER_ITEM.register(this::renderPestBackground);
-        ClientReceiveMessageEvents.GAME.register(this::onMessage);
-        ClientReceiveMessageEvents.GAME_CANCELED.register(this::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(client -> GardenPlotsCache.INSTANCE.flushIfDirty());
     }
 
@@ -75,16 +70,5 @@ public class GardenPlotsListener extends AbstractListener {
             return;
         }
         graphics.fill(x, y, x + 16, y + 16, GardenPlotsWidget.PEST_BACKGROUND);
-    }
-
-    private void onMessage(Component message, boolean overlay) {
-        if (overlay) {
-            return;
-        }
-        String text = ToolList.getInstance().deleteColorCode(message.getString());
-        String profileId = PlayerProfileStore.parseProfileId(text);
-        if (profileId != null) {
-            GardenPlotsCache.INSTANCE.setProfileId(profileId);
-        }
     }
 }

@@ -35,6 +35,7 @@ import pers.XiaoShadiao.skydiao.irc.XSDIRCConfig;
 import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatPacket;
 import pers.XiaoShadiao.skydiao.screen.ConfigScreen;
 import pers.XiaoShadiao.skydiao.screen.FastCommandMenuScreen;
+import pers.XiaoShadiao.skydiao.screen.IslandCosmeticConfigScreen;
 import pers.XiaoShadiao.skydiao.screen.QuickNavConfigScreen;
 import pers.XiaoShadiao.skydiao.screen.WaypointSettingsScreen;
 import pers.XiaoShadiao.skydiao.utils.*;
@@ -206,6 +207,8 @@ public class SkydiaoCommand extends BaseRootRunnableCommand {
                 getArgConstantInstance("quicknav").executes(this::executeOpenQuickNavConfig),
                 getArgConstantInstance("waypoint")
                         .executes((_) -> owo(() -> mc.schedule(() -> mc.setScreenAndShow(new WaypointSettingsScreen())))),
+                getArgConstantInstance("islandcosmetic")
+                        .executes((_) -> owo(() -> mc.schedule(() -> mc.setScreenAndShow(new IslandCosmeticConfigScreen(mc.gui.screen()))))),
                 getArgConstantInstance("autocombineenchantedbook")
                         .executes(_ -> owo(AbstractListener.autoCombineEnchantbookListener::startCombine)),
                 getArgConstantInstance("tracknpc")
@@ -213,7 +216,24 @@ public class SkydiaoCommand extends BaseRootRunnableCommand {
                         .then(getArgConstantInstance("track").then(getArgInstance("npcName", StringArgumentType.greedyString()).executes(c -> {
                             AbstractListener.npcTrackerListener.startTrackingNPC(StringArgumentType.getString(c, "npcName"));
                             return 0;
-                        })))
+                        }))),
+                getArgConstantInstance("fairysoul")
+                        .then(getArgConstantInstance("startwithpf").executes(c -> {
+                            AbstractListener.fairySoulTracker.startTrack(true);
+                            return 0;
+                        }))
+                        .then(getArgConstantInstance("start").executes(c -> {
+                            AbstractListener.fairySoulTracker.startTrack(false);
+                            return 0;
+                        }))
+                        .then(getArgConstantInstance("stop").executes(c -> {
+                            AbstractListener.fairySoulTracker.stopTrack();
+                            return 0;
+                        }))
+                        .then(getArgConstantInstance("reset").executes(c -> {
+                            AbstractListener.fairySoulTracker.resetCurrentArea();
+                            return 0;
+                        }))
         );
     }
 

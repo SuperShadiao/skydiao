@@ -33,6 +33,7 @@ public abstract class  AbstractListener extends Thread {
 
     public static final MacroManagerListener mml = new MacroManagerListener();
 
+    public static final PlayerProfileListener playerProfileListener = new PlayerProfileListener();
     public static final BasicListener basicListener = new BasicListener();
     public static final MineshaftShareListener mineshaftShareListener = new MineshaftShareListener();
     public static final DungeonMobESPListener dungeonMobESPListener = new DungeonMobESPListener();
@@ -142,10 +143,14 @@ public abstract class  AbstractListener extends Thread {
     public static final NPCTrackerListener npcTrackerListener = new NPCTrackerListener();
     public static final F7九宫格射箭 f7九宫格射箭 = new F7九宫格射箭();
     public static final XiaoShadiaoIslandCosmetic xiaoShadiaoIslandCosmetic = new XiaoShadiaoIslandCosmetic();
+    public static final IslandCosmeticListener islandCosmeticListener = new IslandCosmeticListener();
     public static final DianaHelperListener dianaHelperListener = new DianaHelperListener();
     public static final MythologicalMobESPListener mythologicalMobESPListener = new MythologicalMobESPListener();
     public static final FastWarpListener fastWarpListener = new FastWarpListener();
     public static final PetLevelRender petLevelRender = new PetLevelRender();
+    public static final WolfSlayerSolverListener wolfSlayerSolverListener = new WolfSlayerSolverListener();
+    public static final PreventMoveAfterDeath preventMoveAfterDeath = new PreventMoveAfterDeath();
+    public static final FairySoulTracker fairySoulTracker = new FairySoulTracker();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();

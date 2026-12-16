@@ -13,6 +13,8 @@ public class BooleanConfigOption extends ConfigOption<Boolean> {
     private final List<BooleanConfigOption> usingThisFeatures = new ArrayList<>();
     private List<BooleanConfigOption> immutableUsingThisFeatures = Collections.emptyList();
 
+    private int keyCode = 0;
+
     public BooleanConfigOption(String name, boolean defaultValue) {
         super(name, defaultValue);
     }
@@ -36,6 +38,14 @@ public class BooleanConfigOption extends ConfigOption<Boolean> {
         feature.usingThisFeatures.add(this);
         feature.immutableUsingThisFeatures = Collections.unmodifiableList(feature.usingThisFeatures);
         return this;
+    }
+
+    public int getKeyCode() {
+        return keyCode;
+    }
+
+    public void setKeyCode(int keyCode) {
+        this.keyCode = keyCode;
     }
 
     public Boolean getValue() {

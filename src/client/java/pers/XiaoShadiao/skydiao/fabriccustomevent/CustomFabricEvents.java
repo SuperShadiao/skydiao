@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.EventFactory;
 import net.hypixel.modapi.packet.ClientboundHypixelPacket;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketProcessor;
@@ -267,6 +268,33 @@ public final class CustomFabricEvents {
 
     public interface ScreenReplacer {
         public Screen replaceScreen(Screen screen);
+    }
+
+    public static final Event<@NotNull KeyboardEvent> KEYBOARD_PRESS = EventFactory.createArrayBacked(KeyboardEvent.class, callbacks -> (handle, action, event) -> {
+        boolean cancelled = false;
+        for (KeyboardEvent callback : callbacks) {
+            cancelled |= callback.onKeyboardPress(handle, action, event);
+        }
+        return cancelled;
+    });
+
+    public interface KeyboardEvent {
+        public boolean onKeyboardPress(long handle, KeyboardAction action, KeyEvent event);
+    }
+
+    public enum KeyboardAction {
+        PRESS,
+        RELEASE,
+        REPEAT,
+        ;
+
+        public static KeyboardAction from(int action) {
+            return switch (action) {
+                case 1 -> PRESS;
+                case 0 -> RELEASE;
+                default -> REPEAT;
+            };
+        }
     }
 
 }

@@ -1,14 +1,11 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
-import net.minecraft.network.chat.Component;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.screen.ContainerStoragePreviewScreen;
-import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.storage.ContainerStorageCache;
 
@@ -27,8 +24,6 @@ public class ContainerStoragePreviewListener extends AbstractListener {
 
     @Override
     public void registerListeners() {
-        ClientReceiveMessageEvents.GAME.register(this::onMessage);
-        ClientReceiveMessageEvents.GAME_CANCELED.register(this::onMessage);
         CustomFabricEvents.REPLACE_SCREEN.register(this::replaceScreen);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ContainerStorageCache.INSTANCE.captureCurrentScreen();
@@ -49,16 +44,5 @@ public class ContainerStoragePreviewListener extends AbstractListener {
             return null;
         }
         return new ContainerStoragePreviewScreen(container.getMenu(), container.getTitle());
-    }
-
-    private void onMessage(Component message, boolean overlay) {
-        if (overlay) {
-            return;
-        }
-        String text = ToolList.getInstance().deleteColorCode(message.getString());
-        String profileId = PlayerProfileStore.parseProfileId(text);
-        if (profileId != null) {
-            ContainerStorageCache.INSTANCE.setProfileId(profileId);
-        }
     }
 }

@@ -23,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -32,7 +31,7 @@ import java.util.Objects;
  * <p>面板槽位顺序与 Configure Plots 菜单的行优先顺序一致；害虫从 Tab 列表的
  * {@code Plots: 1, 2} 行解析后通过 {@link #slotForPlot(int)} 映射到面板槽位。
  */
-public final class GardenPlotsCache {
+public final class GardenPlotsCache implements PlayerProfileStore.ProfileAwareCache {
 
     public static final GardenPlotsCache INSTANCE = new GardenPlotsCache();
 
@@ -49,9 +48,9 @@ public final class GardenPlotsCache {
             23, 0, 4, 20, 24
     };
 
+    private static final String CACHE_FOLDER = "garden-plots";
     private static final Logger LOGGER = LogManager.getLogger("XSD GardenPlots");
 
-    private final PlayerProfileStore profiles = new PlayerProfileStore("garden-plots");
     private final GardenPlot[] plots = new GardenPlot[SLOT_COUNT];
     private Path loadedFile;
     private volatile boolean loaded;
@@ -60,6 +59,7 @@ public final class GardenPlotsCache {
     private int revision;
 
     private GardenPlotsCache() {
+        PlayerProfileStore.register(this);
     }
 
     /**
@@ -186,27 +186,20 @@ public final class GardenPlotsCache {
         dirty = true;
     }
 
-    public void setProfileId(String newProfileId) {
-        if (newProfileId == null || newProfileId.isBlank()) {
-            return;
-        }
-        ensureIdentity();
-
-        String normalized = newProfileId.toLowerCase(Locale.ROOT);
-        if (normalized.equals(profiles.profileId())) {
-            return;
-        }
+    @Override
+    public void flushBeforeProfileChange() {
         if (dirty && ToolList.mc.level != null) {
             save();
         }
+    }
 
-        boolean previousUnknown = profiles.isUnknownProfile();
-        GardenPlot[] previous = previousUnknown ? plots.clone() : null;
+    @Override
+    public void reloadForProfile(boolean migrateUnknownData) {
+        GardenPlot[] previous = migrateUnknownData ? plots.clone() : null;
 
-        profiles.setProfileId(normalized);
         Arrays.fill(plots, null);
         loaded = false;
-        loadedFile = profiles.currentFile();
+        loadedFile = currentFile();
         dirty = false;
         revision++;
         ensureLoaded();
@@ -227,21 +220,12 @@ public final class GardenPlotsCache {
         }
     }
 
-    private void ensureIdentity() {
-        if (profiles.ensureIdentity()) {
-            Arrays.fill(plots, null);
-            loaded = false;
-            loadedFile = null;
-            revision++;
-        }
-    }
-
     public void ensureLoaded() {
-        ensureIdentity();
+        PlayerProfileStore.syncPlayer();
         if (loaded || ToolList.mc.level == null) {
             return;
         }
-        Path file = profiles.currentFile();
+        Path file = currentFile();
         if (!file.equals(loadedFile)) {
             Arrays.fill(plots, null);
             loadedFile = file;
@@ -310,13 +294,17 @@ public final class GardenPlotsCache {
             JsonObject root = new JsonObject();
             root.add("plots", array);
 
-            Path file = profiles.currentFile();
+            Path file = currentFile();
             Files.createDirectories(file.getParent());
             Files.writeString(file, root.toString(), StandardCharsets.UTF_8);
             dirty = false;
         } catch (Exception exception) {
-            LOGGER.warn("保存花园地皮缓存失败: {}", profiles.currentFile(), exception);
+            LOGGER.warn("保存花园地皮缓存失败: {}", currentFile(), exception);
         }
+    }
+
+    private static Path currentFile() {
+        return PlayerProfileStore.currentFile(CACHE_FOLDER);
     }
 
     private static String getString(JsonObject object, String key) {

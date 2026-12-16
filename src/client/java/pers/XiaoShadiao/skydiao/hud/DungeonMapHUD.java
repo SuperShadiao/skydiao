@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
@@ -27,6 +28,7 @@ import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonClass;
 import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonMapUtils;
 import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonRoomType;
 
+import java.lang.reflect.Field;
 import java.util.*;
 import java.util.regex.Matcher;
 
@@ -71,6 +73,16 @@ public class DungeonMapHUD extends XSDHUD {
     private static long lastClassRefreshTick = -CLASS_REFRESH_INTERVAL;
     /** 房间名换行结果缓存：key = 名字 + 换行宽度。 */
     private static final Map<String, List<String>> WRAP_CACHE = new HashMap<>();
+    /** TAB 里的真实玩家名；Hypixel 的 NPC 是玩家实体，但不会出现在 TAB 里。 */
+    private static final Set<String> TAB_PLAYER_NAMES = new HashSet<>();
+    /** 当前加载中的真实玩家实体，和职业缓存一起每 20 tick 刷新一次引用。 */
+    private static final Map<UUID, Player> REAL_PLAYER_ENTITIES = new HashMap<>();
+    /** 当前队伍（自己在前），每 20 tick 重建。 */
+    private static List<PlayerInfo> PARTY = List.of();
+    /** 实体锚点：实体位置和箭头距离在这个范围内才认为身份确认。 */
+    private static final double CONFIRM_RADIUS = 8.0;
+    /** 纯缓存匹配的最大距离，超过就不强行绑定。 */
+    private static final double CACHE_MATCH_RADIUS = 12.0;
 
     private record CachedClass(int color, long tick) {
     }
@@ -82,6 +94,9 @@ public class DungeonMapHUD extends XSDHUD {
             PLAYER_MARKERS.clear();
             CLASS_CACHE.clear();
             WRAP_CACHE.clear();
+            TAB_PLAYER_NAMES.clear();
+            REAL_PLAYER_ENTITIES.clear();
+            PARTY = List.of();
             lastClassRefreshTick = -CLASS_REFRESH_INTERVAL;
         });
     }
@@ -386,63 +401,165 @@ public class DungeonMapHUD extends XSDHUD {
     /** 箭头和实体都消失后缓存还能保留多久（tick）。 */
     private static final long MARKER_TTL = 400;
 
-    /** 一名队友在地图上的位置、朝向、职业色和皮肤，来源可以是实体，也可以是地图箭头。 */
-    private record Marker(float mapX, float mapZ, float yaw, int classColor, PlayerSkin skin, long tick) {
+    /** MapItemSavedData 的私有 decorations（key -> decoration），用来跨帧跟随同一个箭头。 */
+    private static Field decorationsField;
+
+    /**
+     * 一名队友在地图上的位置、朝向、职业色和皮肤。
+     * {@code arrowKey} 是服务端下发的 decoration id（如 {@code icon-0}），绑定后即使箭头移动很远也继续跟随。
+     */
+    private record Marker(float mapX, float mapZ, float yaw, int classColor, PlayerSkin skin, long tick,
+                          @Nullable String arrowKey) {
+    }
+
+    /** 一个带稳定 key 的箭头。 */
+    private record ArrowEntry(String key, MapDecoration decoration) {
+    }
+
+    /** 一个“玩家-箭头”候选，cost 用于全局排序，distance 用于距离门限。 */
+    private record ArrowCandidate(PlayerInfo player, ArrowEntry arrow, double distance, double cost) {
     }
 
     /**
-     * 用地图上的玩家箭头（{@link MapItemSavedData#getDecorations()}）定位队友，而不是遍历 {@code level.players()}：
-     * 队友走出渲染距离后实体就没了，但服务器仍然在更新地图箭头，所以把玩家和箭头绑在一起缓存，
-     * 实体消失时继续用缓存渲染，头像不会跟着一起消失。
+     * 用地图箭头定位队友，并用 TAB 校验过的玩家实体做身份锚定：
+     * 实体可见时，实体换算到地图后的位置和箭头做全局最小距离匹配；
+     * 实体不可见时优先沿用上一轮的箭头 key，没有 key 才用缓存位置匹配。
      */
     private void drawPlayers(GuiGraphicsExtractor context, DungeonMapScanListener.Snapshot snapshot, int pitch,
                              UUID highlightedPlayer) {
         if (mc.level == null || mc.getConnection() == null || mc.player == null) return;
         long now = mc.level.getGameTime();
-        refreshClassCache(mc, now);
+        refreshCaches(mc, now);
 
         PlayerInfo self = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-        // tab 里有职业信息的才是队友（顺便过滤掉 Hypixel 用玩家实体实现的 NPC），self 放第一个
-        List<PlayerInfo> party = new ArrayList<>();
-        if (self != null) party.add(self);
-        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
-            if (info != self && classColor(info.getProfile().name()) != 0) party.add(info);
-        }
+        boolean canAnchor = snapshot.mapEntrance() != null && snapshot.physicalEntrance() != null && pitch > 0;
 
-        // 箭头顺序和队伍顺序一致：FRAME 是 self，其余箭头按顺序对应剩下的队友
-        List<PlayerInfo> unassigned = new ArrayList<>(party);
-        if (!unassigned.isEmpty() && unassigned.get(0) == self) unassigned.remove(0);
-        for (MapDecoration decoration : snapshot.map().getDecorations()) {
-            PlayerInfo info = decoration.type().value() == MapDecorationTypes.FRAME.value()
-                    ? self : takeNearest(unassigned, decoration);
-            if (info == null) continue;
-            UUID uuid = info.getProfile().id();
-
-            // 实体还在渲染距离内就用实时位置，被卸载后改用箭头位置和朝向
-            Player entity = mc.level.getPlayerByUUID(uuid);
-            float mapX;
-            float mapZ;
-            float yaw;
-            if (entity != null) {
-                mapX = snapshot.mapEntrance()[0] + (float) (entity.getX() - snapshot.physicalEntrance()[0]) / 32f * pitch;
-                mapZ = snapshot.mapEntrance()[1] + (float) (entity.getZ() - snapshot.physicalEntrance()[1]) / 32f * pitch;
-                yaw = entity.getYRot();
-            } else {
-                mapX = decoration.x() / 2f + 64f;
-                mapZ = decoration.y() / 2f + 64f;
-                yaw = decoration.rot() * 360f / 16f;
+        // 带稳定 key 的箭头列表；FRAME 固定是自己
+        Map<String, MapDecoration> decorationMap = decorationMap(snapshot.map());
+        if (decorationMap == null) {
+            decorationMap = new LinkedHashMap<>();
+            int index = 0;
+            for (MapDecoration decoration : snapshot.map().getDecorations()) {
+                decorationMap.put("#" + index++, decoration);
             }
-            PLAYER_MARKERS.put(uuid, new Marker(mapX, mapZ, yaw, classColor(info.getProfile().name()),
-                    info.getSkin(), now));
         }
+
+        List<ArrowEntry> arrows = new ArrayList<>();
+        Set<UUID> updated = new HashSet<>();
+        // 这一轮真正有箭头对应的玩家才渲染；箭头消失（退出/死亡）时隐藏，但缓存保留
+        Set<UUID> visible = new HashSet<>();
+        for (Map.Entry<String, MapDecoration> entry : decorationMap.entrySet()) {
+            String key = entry.getKey();
+            MapDecoration decoration = entry.getValue();
+            if (decoration.type().value() == MapDecorationTypes.FRAME.value()) {
+                if (self == null) continue;
+                UUID uuid = self.getProfile().id();
+                float mapX;
+                float mapZ;
+                if (canAnchor) {
+                    float[] pos = mapPosition(mc.player, snapshot, pitch);
+                    mapX = pos[0];
+                    mapZ = pos[1];
+                } else {
+                    mapX = decoration.x() / 2f + 64f;
+                    mapZ = decoration.y() / 2f + 64f;
+                }
+                PLAYER_MARKERS.put(uuid, new Marker(mapX, mapZ, mc.player.getYRot(),
+                        classColor(self.getProfile().name()), self.getSkin(), now, key));
+                updated.add(uuid);
+                visible.add(uuid);
+            } else {
+                arrows.add(new ArrowEntry(key, decoration));
+            }
+        }
+
+        // 除去自己后的候选队友
+        List<PlayerInfo> unassigned = new ArrayList<>();
+        for (PlayerInfo info : PARTY) {
+            if (self == null || !info.getProfile().id().equals(self.getProfile().id())) unassigned.add(info);
+        }
+
+        Set<String> usedKeys = new HashSet<>();
+        Set<UUID> bound = new HashSet<>();
+
+        // 1) 实体可见的玩家：按实体位置做权威匹配，每帧刷新绑定和缓存（自动纠错）
+        List<ArrowCandidate> entityCandidates = new ArrayList<>();
+        for (ArrowEntry arrow : arrows) {
+            double arrowX = arrowX(arrow);
+            double arrowZ = arrowZ(arrow);
+            for (PlayerInfo info : unassigned) {
+                Player entity = liveEntity(info.getProfile().id());
+                if (entity == null || !canAnchor) continue;
+                float[] pos = mapPosition(entity, snapshot, pitch);
+                double distance = Math.hypot(pos[0] - arrowX, pos[1] - arrowZ);
+                if (distance > CONFIRM_RADIUS) continue;
+                entityCandidates.add(new ArrowCandidate(info, arrow, distance, distance));
+            }
+        }
+        entityCandidates.sort(Comparator.comparingDouble(ArrowCandidate::distance));
+        for (ArrowCandidate candidate : entityCandidates) {
+            UUID uuid = candidate.player().getProfile().id();
+            if (bound.contains(uuid) || usedKeys.contains(candidate.arrow().key())) continue;
+            Player entity = liveEntity(uuid);
+            bindMarker(candidate.player(), candidate.arrow(), entity, canAnchor, snapshot, pitch, now,
+                    updated, visible);
+            usedKeys.add(candidate.arrow().key());
+            bound.add(uuid);
+        }
+
+        // 2) 实体不可见的玩家：沿用缓存里的箭头 key，箭头还在就一直跟随（死亡/退出导致 key 消失时不抢别人的）
+        for (PlayerInfo info : unassigned) {
+            UUID uuid = info.getProfile().id();
+            if (bound.contains(uuid)) continue;
+            if (liveEntity(uuid) != null) continue; // 可见但没匹配上，不猜
+            Marker cached = PLAYER_MARKERS.get(uuid);
+            if (cached == null || cached.arrowKey() == null) continue;
+            ArrowEntry arrow = findArrow(arrows, cached.arrowKey());
+            if (arrow == null || usedKeys.contains(arrow.key())) continue;
+            bindMarker(info, arrow, null, canAnchor, snapshot, pitch, now, updated, visible);
+            usedKeys.add(arrow.key());
+            bound.add(uuid);
+        }
+
+        // 3) 从没绑定过箭头的玩家：用缓存位置按距离门限做首次匹配
+        List<ArrowCandidate> cacheCandidates = new ArrayList<>();
+        for (ArrowEntry arrow : arrows) {
+            if (usedKeys.contains(arrow.key())) continue;
+            double arrowX = arrowX(arrow);
+            double arrowZ = arrowZ(arrow);
+            for (PlayerInfo info : unassigned) {
+                UUID uuid = info.getProfile().id();
+                if (bound.contains(uuid)) continue;
+                if (liveEntity(uuid) != null) continue;
+                Marker cached = PLAYER_MARKERS.get(uuid);
+                if (cached == null || cached.arrowKey() != null) continue;
+                double distance = Math.hypot(cached.mapX() - arrowX, cached.mapZ() - arrowZ);
+                // 缓存越旧越不可信，用很小的惩罚避免抢新数据
+                double agePenalty = Math.min(2.0, (now - cached.tick()) / 200.0);
+                cacheCandidates.add(new ArrowCandidate(info, arrow, distance, distance + agePenalty));
+            }
+        }
+        cacheCandidates.sort(Comparator.comparingDouble(ArrowCandidate::cost));
+        for (ArrowCandidate candidate : cacheCandidates) {
+            UUID uuid = candidate.player().getProfile().id();
+            if (bound.contains(uuid) || usedKeys.contains(candidate.arrow().key())) continue;
+            if (candidate.distance() > CACHE_MATCH_RADIUS) continue;
+            bindMarker(candidate.player(), candidate.arrow(), null, canAnchor, snapshot, pitch, now,
+                    updated, visible);
+            usedKeys.add(candidate.arrow().key());
+            bound.add(uuid);
+        }
+
         PLAYER_MARKERS.values().removeIf(marker -> now - marker.tick() > MARKER_TTL);
 
-        for (Map.Entry<UUID, Marker> entry : PLAYER_MARKERS.entrySet()) {
-            Marker marker = entry.getValue();
+        // 只渲染这一轮有箭头对应的玩家；箭头消失（退出/死亡）时隐藏
+        for (UUID uuid : visible) {
+            Marker marker = PLAYER_MARKERS.get(uuid);
+            if (marker == null) continue;
             if (marker.mapX() < 0 || marker.mapZ() < 0 || marker.mapX() > MAP_SIZE || marker.mapZ() > MAP_SIZE) continue;
 
             // Leap 菜单里选中的目标放大约 2 倍
-            boolean highlighted = entry.getKey().equals(highlightedPlayer);
+            boolean highlighted = uuid.equals(highlightedPlayer);
             int half = highlighted ? 8 : 4;
 
             Matrix3x2fStack pose = context.pose();
@@ -464,32 +581,88 @@ public class DungeonMapHUD extends XSDHUD {
         }
     }
 
-    /** 从还没分配的队友里挑一个箭头：优先挑缓存位置离箭头最近的，都没缓存就按队伍顺序取第一个。 */
-    private static PlayerInfo takeNearest(List<PlayerInfo> unassigned, MapDecoration decoration) {
-        if (unassigned.isEmpty()) return null;
-        float x = decoration.x() / 2f + 64f;
-        float z = decoration.y() / 2f + 64f;
-        int bestIndex = 0;
-        double bestDistance = Double.MAX_VALUE;
-        for (int i = 0; i < unassigned.size(); i++) {
-            Marker marker = PLAYER_MARKERS.get(unassigned.get(i).getProfile().id());
-            if (marker == null) continue;
-            double distance = (marker.mapX() - x) * (marker.mapX() - x) + (marker.mapZ() - z) * (marker.mapZ() - z);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestIndex = i;
-            }
+    private static ArrowEntry findArrow(List<ArrowEntry> arrows, String key) {
+        for (ArrowEntry arrow : arrows) {
+            if (arrow.key().equals(key)) return arrow;
         }
-        return unassigned.remove(bestIndex);
+        return null;
+    }
+
+    private static double arrowX(ArrowEntry arrow) {
+        return arrow.decoration().x() / 2f + 64f;
+    }
+
+    private static double arrowZ(ArrowEntry arrow) {
+        return arrow.decoration().y() / 2f + 64f;
+    }
+
+    private void bindMarker(PlayerInfo info, ArrowEntry arrow, Player entity, boolean canAnchor,
+                            DungeonMapScanListener.Snapshot snapshot, float pitch, long now,
+                            Set<UUID> updated, Set<UUID> visible) {
+        UUID uuid = info.getProfile().id();
+        boolean anchored = entity != null && canAnchor;
+        float mapX;
+        float mapZ;
+        float yaw;
+        if (anchored) {
+            float[] pos = mapPosition(entity, snapshot, pitch);
+            mapX = pos[0];
+            mapZ = pos[1];
+            yaw = entity.getYRot();
+        } else {
+            MapDecoration decoration = arrow.decoration();
+            mapX = decoration.x() / 2f + 64f;
+            mapZ = decoration.y() / 2f + 64f;
+            yaw = decoration.rot() * 360f / 16f;
+        }
+        PLAYER_MARKERS.put(uuid, new Marker(mapX, mapZ, yaw, classColor(info.getProfile().name()),
+                info.getSkin(), now, arrow.key()));
+        updated.add(uuid);
+        visible.add(uuid);
+    }
+
+    /** 反射读取私有 decorations；读不到返回 null，调用方退回 getDecorations()。 */
+    @Nullable
+    private static Map<String, MapDecoration> decorationMap(MapItemSavedData map) {
+        try {
+            if (decorationsField == null) {
+                decorationsField = MapItemSavedData.class.getDeclaredField("decorations");
+                decorationsField.setAccessible(true);
+            }
+            Object value = decorationsField.get(map);
+            if (value instanceof Map<?, ?> raw) {
+                //noinspection unchecked
+                return (Map<String, MapDecoration>) raw;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** 实体还活着并且还在当前 level 才算可用。 */
+    private Player liveEntity(UUID uuid) {
+        Player entity = REAL_PLAYER_ENTITIES.get(uuid);
+        if (entity == null) return null;
+        if (entity.isRemoved() || entity.level() != mc.level) return null;
+        return entity;
+    }
+
+    private static float[] mapPosition(Player entity, DungeonMapScanListener.Snapshot snapshot, float pitch) {
+        float mapX = snapshot.mapEntrance()[0] + (float) (entity.getX() - snapshot.physicalEntrance()[0]) / 32f * pitch;
+        float mapZ = snapshot.mapEntrance()[1] + (float) (entity.getZ() - snapshot.physicalEntrance()[1]) / 32f * pitch;
+        return new float[]{mapX, mapZ};
     }
 
     /**
      * 地牢里的玩家行并不在真实 {@link PlayerInfo} 上：Hypixel 把它们塞进名字形如 {@code !A-b} 的假 tab
      * 条目（显示名里有职业），真实条目的显示名是 null。所以这里遍历所有 tab 行，靠
      * {@link DungeonClass#TAB_PATTERN} 反查出「玩家名 -> 职业」。
+     *
+     * <p>同时每 {@value #CLASS_REFRESH_INTERVAL} tick 重建一次 TAB 名字集合、真实玩家实体引用和队伍列表；
+     * Hypixel 的 NPC 也是玩家实体，但名字不会出现在 TAB 里，用这个过滤。
      */
-    private static void refreshClassCache(Minecraft mc, long now) {
-        if (mc.level == null || mc.getConnection() == null) return;
+    private static void refreshCaches(Minecraft mc, long now) {
+        if (mc.level == null || mc.getConnection() == null || mc.player == null) return;
         // 每帧解析整张 tab 太贵，按固定间隔刷新即可；死亡后颜色靠 TTL 缓存保留
         if (now - lastClassRefreshTick < CLASS_REFRESH_INTERVAL) return;
         lastClassRefreshTick = now;
@@ -505,6 +678,31 @@ public class DungeonMapHUD extends XSDHUD {
             }
         }
         CLASS_CACHE.values().removeIf(cached -> now - cached.tick() > CLASS_TTL);
+
+        // TAB 里的真实玩家名
+        TAB_PLAYER_NAMES.clear();
+        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+            TAB_PLAYER_NAMES.add(info.getProfile().name());
+        }
+
+        // 只缓存名字存在于 TAB 的玩家实体，过滤掉 Crypt Dreadlord 这类 NPC
+        REAL_PLAYER_ENTITIES.clear();
+        for (AbstractClientPlayer player : mc.level.players()) {
+            String name = player.getName().getString();
+            if (!TAB_PLAYER_NAMES.contains(name)) name = player.getGameProfile().name();
+            if (TAB_PLAYER_NAMES.contains(name)) {
+                REAL_PLAYER_ENTITIES.put(player.getUUID(), player);
+            }
+        }
+
+        // 队伍列表：自己在前，其余是能解析出职业的队友
+        List<PlayerInfo> party = new ArrayList<>();
+        PlayerInfo self = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+        if (self != null) party.add(self);
+        for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
+            if (info != self && classColor(info.getProfile().name()) != 0) party.add(info);
+        }
+        PARTY = party;
     }
 
     private static void addClassLine(String line, long now) {

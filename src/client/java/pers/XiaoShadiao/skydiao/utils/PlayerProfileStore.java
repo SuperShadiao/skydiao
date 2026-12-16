@@ -3,17 +3,21 @@ package pers.XiaoShadiao.skydiao.utils;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 玩家 UUID / Profile ID 的存储路径解析，供各本地缓存共用。
+ * 全局的玩家 UUID / Profile ID 状态，供各本地缓存共用。
  *
- * <p>目录取 {@link ConfigManager#getCustomConfigFileName(String)}，即
- * {@code config/小沙雕_config/skydiao/<folder>}；文件布局为
- * {@code <目录>/<玩家UUID>/<ProfileID>.json}。
+ * <p>身份由 {@code PlayerProfileListener} 统一写入（每 tick 同步玩家 UUID，
+ * 聊天栏 {@code Profile ID: <uuid>} 同步 Profile ID），缓存只需注册 {@link ProfileAwareCache}
+ * 就能在切号/切存档时落盘并重新加载自己的数据。
+ *
+ * <p>文件布局：{@code config/小沙雕_config/skydiao/<缓存名>/<玩家UUID>/<ProfileID>.json}；
  * 玩家 UUID 未就绪或 Profile ID 未知时分别落到 {@code unknown-player} / {@code unknown}。
  */
 public final class PlayerProfileStore {
@@ -24,14 +28,30 @@ public final class PlayerProfileStore {
     private static final Pattern PROFILE_ID_PATTERN = Pattern.compile(
             "(?i)Profile ID:\\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})");
 
-    private final String folderName;
-    /** 延迟到首次读写时再解析，避免缓存单例先于 ConfigManager 初始化。 */
-    private Path directory;
-    private String playerId;
-    private String profileId;
+    private static final List<ProfileAwareCache> CACHES = new CopyOnWriteArrayList<>();
 
-    public PlayerProfileStore(String folderName) {
-        this.folderName = folderName;
+    private static String playerId;
+    private static String profileId;
+
+    private PlayerProfileStore() {
+    }
+
+    /** 需要跟随身份切换的缓存。 */
+    public interface ProfileAwareCache {
+        /** 身份切换前调用：把旧存档里还没落盘的数据写回旧文件。 */
+        default void flushBeforeProfileChange() {
+        }
+
+        /**
+         * 身份切换后调用：清空内存并按当前身份重新加载。
+         *
+         * @param migrateUnknownData 是否把切换前未知存档的数据迁移到新存档
+         */
+        void reloadForProfile(boolean migrateUnknownData);
+    }
+
+    public static void register(ProfileAwareCache cache) {
+        CACHES.add(cache);
     }
 
     /** 从聊天栏文本中提取 {@code Profile ID: <uuid>}；没有时返回 null。 */
@@ -44,60 +64,75 @@ public final class PlayerProfileStore {
     }
 
     /**
-     * 同步当前玩家 UUID；玩家变化时把 Profile ID 重置为未知。
+     * 同步当前玩家 UUID；玩家变化时清空 Profile ID 并通知缓存重新加载。
      *
      * @return 玩家是否发生变化
      */
-    public boolean ensureIdentity() {
+    public static boolean syncPlayer() {
         String current = currentPlayerId();
-        if (!Objects.equals(playerId, current)) {
-            playerId = current;
-            profileId = null;
-            return true;
+        if (Objects.equals(playerId, current)) {
+            return false;
         }
-        return false;
+        flushAll();
+        playerId = current;
+        profileId = null;
+        reloadAll(false);
+        return true;
     }
 
     /**
-     * 设置 Profile ID（内部统一小写）。
+     * 设置 Profile ID（内部统一小写）；变化时通知缓存落盘并重新加载。
      *
      * @return Profile ID 是否发生变化
      */
-    public boolean setProfileId(String rawProfileId) {
+    public static boolean setProfileId(String rawProfileId) {
         if (rawProfileId == null || rawProfileId.isBlank()) {
             return false;
         }
+        syncPlayer();
+
         String normalized = rawProfileId.toLowerCase(Locale.ROOT);
         if (normalized.equals(profileId)) {
             return false;
         }
+        flushAll();
+        boolean migrateUnknownData = isUnknownProfile();
         profileId = normalized;
+        reloadAll(migrateUnknownData);
         return true;
     }
 
-    public boolean isUnknownProfile() {
-        return profileId == null || UNKNOWN_PROFILE.equals(profileId);
-    }
-
-    public String playerId() {
+    public static String playerId() {
         return playerId;
     }
 
-    public String profileId() {
+    public static String profileId() {
         return profileId;
     }
 
-    public Path directory() {
-        if (directory == null) {
-            directory = ConfigManager.getCustomConfigFileName(folderName).toPath();
-        }
-        return directory;
+    public static boolean isUnknownProfile() {
+        return profileId == null || UNKNOWN_PROFILE.equals(profileId);
     }
 
-    public Path currentFile() {
+    /** 指定缓存目录下当前玩家/存档的缓存文件。 */
+    public static Path currentFile(String folderName) {
         String player = playerId == null || playerId.isBlank() ? UNKNOWN_PLAYER : playerId;
         String profile = profileId == null || profileId.isBlank() ? UNKNOWN_PROFILE : profileId;
-        return directory().resolve(player).resolve(profile + ".json");
+        return ConfigManager.getCustomConfigFileName(folderName).toPath()
+                .resolve(player)
+                .resolve(profile + ".json");
+    }
+
+    private static void flushAll() {
+        for (ProfileAwareCache cache : CACHES) {
+            cache.flushBeforeProfileChange();
+        }
+    }
+
+    private static void reloadAll(boolean migrateUnknownData) {
+        for (ProfileAwareCache cache : CACHES) {
+            cache.reloadForProfile(migrateUnknownData);
+        }
     }
 
     private static String currentPlayerId() {

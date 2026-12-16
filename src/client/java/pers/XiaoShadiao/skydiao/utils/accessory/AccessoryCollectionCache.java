@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -33,55 +32,46 @@ import java.util.regex.Pattern;
  * <p>Hypixel 不提供饰品背包 API，只能像容器预览一样在玩家打开背包页时扫描并本地保存。
  * 缓存按 玩家 UUID / Profile ID 分开，与 {@code ContainerStorageCache} 一致。
  */
-public final class AccessoryCollectionCache {
+public final class AccessoryCollectionCache implements PlayerProfileStore.ProfileAwareCache {
 
     public static final AccessoryCollectionCache INSTANCE = new AccessoryCollectionCache();
 
+    private static final String CACHE_FOLDER = "accessory-collection";
     private static final Logger LOGGER = LogManager.getLogger("XSD Accessory");
     /** 兼容 {@code (1/6) Accessory Bag} 和 {@code Accessory Bag (1/6)} 两种标题。 */
     private static final Pattern BAG_TITLE = Pattern.compile(
             "^(?:\\((\\d+)/(\\d+)\\)\\s*)?Accessory Bag(?:\\s*\\((\\d+)/(\\d+)\\))?$");
 
     private final Map<Integer, Set<String>> pages = new TreeMap<>();
-    private final PlayerProfileStore profiles = new PlayerProfileStore("accessory-collection");
     private Path loadedFile;
     private volatile boolean loaded;
     private volatile boolean dirty;
     private long lastSaveTime;
 
     private AccessoryCollectionCache() {
+        PlayerProfileStore.register(this);
     }
 
-    /**
-     * 由聊天栏的 {@code Profile ID: <uuid>} 调用，切换存档时加载对应的收集缓存。
-     */
-    public void setProfileId(String newProfileId) {
-        if (newProfileId == null || newProfileId.isBlank()) {
-            return;
-        }
-        ensureIdentity();
-
-        String normalized = newProfileId.toLowerCase(Locale.ROOT);
-        if (normalized.equals(profiles.profileId())) {
-            return;
-        }
-
+    @Override
+    public void flushBeforeProfileChange() {
         if (dirty && ToolList.mc.level != null) {
             save();
         }
+    }
 
-        boolean previousUnknown = profiles.isUnknownProfile();
-        Map<Integer, Set<String>> previousPages = previousUnknown ? copyPages() : Map.of();
+    @Override
+    public void reloadForProfile(boolean migrateUnknownData) {
+        Map<Integer, Set<String>> previousPages = migrateUnknownData ? copyPages() : Map.of();
 
-        profiles.setProfileId(normalized);
         pages.clear();
         loaded = false;
-        loadedFile = profiles.currentFile();
+        loadedFile = currentFile();
         dirty = false;
         ensureLoaded();
 
         if (!previousPages.isEmpty()) {
-            previousPages.forEach((page, ids) -> pages.computeIfAbsent(page, k -> new HashSet<>()).addAll(ids));
+            previousPages.forEach((page, ids) ->
+                    pages.computeIfAbsent(page, k -> new HashSet<>()).addAll(ids));
             dirty = true;
         }
     }
@@ -134,7 +124,7 @@ public final class AccessoryCollectionCache {
     }
 
     public void ensureLoaded() {
-        ensureIdentity();
+        PlayerProfileStore.syncPlayer();
         if (loaded || ToolList.mc.level == null) {
             return;
         }
@@ -173,16 +163,8 @@ public final class AccessoryCollectionCache {
         }
     }
 
-    private void ensureIdentity() {
-        if (profiles.ensureIdentity()) {
-            pages.clear();
-            loaded = false;
-            loadedFile = null;
-        }
-    }
-
-    private Path currentFile() {
-        return profiles.currentFile();
+    private static Path currentFile() {
+        return PlayerProfileStore.currentFile(CACHE_FOLDER);
     }
 
     /** 这个存档是否至少扫到过一页；没有数据时不显示 tooltip，避免把全部配件误报为 Missing。 */

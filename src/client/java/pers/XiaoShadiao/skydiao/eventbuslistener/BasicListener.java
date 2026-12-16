@@ -30,6 +30,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineTextWidget;
 import net.minecraft.client.gui.screens.*;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -135,6 +136,7 @@ public class BasicListener extends AbstractListener {
         CustomFabricEvents.CLIENT_SEND_CANCELLABLE_PACKET_EVENT.register(this::onSendFirmPacket);
         ClientReceiveMessageEvents.MODIFY_GAME.register(this::onModifyChat);
         LevelRenderEvents.END_MAIN.register(this::onLastRender);
+        CustomFabricEvents.KEYBOARD_PRESS.register(this::onKeyboardPress);
         ClientLifecycleEvents.CLIENT_STARTED.register((mc) -> {
             PlayerThread.createThread();
             MinecraftLogin.checkSessionExpiredAndLogin();
@@ -144,6 +146,20 @@ public class BasicListener extends AbstractListener {
             }
         });
         LevelRenderEvents.COLLECT_SUBMITS.register(this::onCollectSubmits);
+    }
+
+    private boolean onKeyboardPress(long handle, CustomFabricEvents.KeyboardAction action, KeyEvent keyEvent) {
+        if(mc.gui.screen() == null && action == CustomFabricEvents.KeyboardAction.PRESS) {
+            for (ConfigOption<?> option : ConfigManager.optionList) {
+                if(option instanceof BooleanConfigOption booleanConfigOption) {
+                    if (booleanConfigOption.getKeyCode() != 0 && booleanConfigOption.getKeyCode() == keyEvent.input() /*26.3 input()可能返回0*/) {
+                        booleanConfigOption.setValue(!booleanConfigOption.getValue());
+                        ToolList.printChatMessage(Component.literal("§a[小沙雕] 已使用快捷键切换" + booleanConfigOption.getI18nName() + "§a为" + booleanConfigOption.getI18nValue() + "§a!"));
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void onSendPacket(Packet<?> packet) {
@@ -213,10 +229,13 @@ public class BasicListener extends AbstractListener {
                         }
 
                         File temp = File.createTempFile("pack1", ".zip");
-                        String fileName = ToolList.getInstance().fetchScoreboardLinesNoColor().stream().anyMatch(line -> line.contains("alpha.hypixel.net")) ? "alpha_hypixel_resoucepack.zip" : "hypixel_resoucepack.zip";
+                        boolean isAlphaServer = ToolList.getInstance().fetchScoreboardLinesNoColor().stream().anyMatch(line -> line.contains("alpha.hypixel.net"));
+                        String oldFileName = isAlphaServer ? "alpha_hypixel_resoucepack.zip" : "hypixel_resoucepack.zip";
+                        String fileName = isAlphaServer ? "alpha_hypixel_resourcepack.zip" : "hypixel_resourcepack.zip";
+                        File oldTarget = new File(mc.getResourcePackDirectory().toFile(), oldFileName);
                         File target = new File(mc.getResourcePackDirectory().toFile(), fileName);
                         ToolList.printChatMessage(Component.literal("§a[小沙雕] §eHypixel官材: " + packet2.url()));
-                        if(disableHashCheck || !target.isFile() || !hashFunction.hashBytes(FileUtils.readFileToByteArray(target)).equals(hashCode)) {
+                        if(oldTarget.isFile() || disableHashCheck || !target.isFile() || !hashFunction.hashBytes(FileUtils.readFileToByteArray(target)).equals(hashCode)) {
                             XSDHUD.bigTitle.updateTitleMsg("§e正在获取Hypixel官材...如果长时间未完成, 请检查网络", 120000);
                             // InputStream source = ToolList.getInstance().makeReqToURL(packet2.url());
                             // URLFetchProcess process = new URLFetchProcess(source).addToTitle();
@@ -249,13 +268,21 @@ public class BasicListener extends AbstractListener {
                                     future.get().get();
                                     executedRemove = true;
                                 }
+                                if(mc.getResourcePackRepository().removePack("file/" + oldFileName)) {
+                                    CompletableFuture<CompletableFuture<Void>> future = new CompletableFuture<>();
+                                    mc.execute(() -> future.complete(mc.reloadResourcePacks()));
+                                    future.get().get();
+                                    executedRemove = true;
+                                }
                                 Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                                mc.getResourcePackRepository().reload();
                                 if(executedRemove) {
                                     mc.getResourcePackRepository().addPack("file/" + fileName);
                                     CompletableFuture<CompletableFuture<Void>> future = new CompletableFuture<>();
                                     mc.execute(() -> future.complete(mc.reloadResourcePacks()));
                                     future.get().get();
                                 }
+                                oldTarget.delete();
                             }
                             XSDHUD.bigTitle.updateTitleMsg("§eHyp官材获取成功, 请前往材质包页面查看", 3000);
                         }
@@ -587,7 +614,7 @@ public class BasicListener extends AbstractListener {
             }
             Optional.ofNullable(mc.getConnection()).map(c -> c.getPlayerInfo(mc.player.getUUID())).map(PlayerInfo::getSkin).ifPresent(skin -> selfPlayerSkin = skin);
         }
-        if(ConfigManager.keepSprint.getValue() && !MacroManagerListener.autoDojo.isDoingSwiftness() && !MacroManagerListener.pathFinderV2Executor.isRunning()) {
+        if(ConfigManager.keepSprint.getValue() && !MacroManagerListener.autoDojo.isDoingSwiftness() && !(MacroManagerListener.pathFinderV2Executor.isRunning() && !MacroManagerListener.pathFinderV2Executor.isPaused())) {
             InputSimulator.setSprint(true);
         }
         while(KeyBindsManager.toggleKeepSprint.consumeClick()) {

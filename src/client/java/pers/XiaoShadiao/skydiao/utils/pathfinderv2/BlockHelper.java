@@ -2,6 +2,10 @@ package pers.XiaoShadiao.skydiao.utils.pathfinderv2;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -25,6 +29,11 @@ public class BlockHelper {
         VoxelShape shape = ToolList.mc.level.getBlockState(pos).getCollisionShape(ToolList.mc.level, pos);
         if (shape.isEmpty()) return 0;
         return shape.max(Direction.Axis.Z) - shape.min(Direction.Axis.Z);
+    }
+
+    public static boolean hasCollisionBetween(BlockPos from, BlockPos to) {
+        BlockHitResult hitResult = ToolList.mc.level.clip(new ClipContext(Vec3.atCenterOf(from), Vec3.atCenterOf(to), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ToolList.mc.player));
+        return hitResult.getType() == HitResult.Type.BLOCK;
     }
 
     public static boolean isCloseToFullBlock(BlockPos pos) {

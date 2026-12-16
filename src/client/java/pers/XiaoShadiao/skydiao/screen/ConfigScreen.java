@@ -1,6 +1,8 @@
 package pers.XiaoShadiao.skydiao.screen;
 
 import com.mojang.blaze3d.Blaze3D;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -16,6 +18,7 @@ import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -56,6 +59,8 @@ public class ConfigScreen extends Screen {
 
     private Runnable delayedSearchHandler;
 
+    private ConfigOption<?> currentEditingKeybindOption;
+
     private void saveConfig() {
         ConfigManager.saveConfig();
         CrowdinI18nManager.initI18nFromConfig();
@@ -69,6 +74,10 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
+        if(currentEditingKeybindOption instanceof BooleanConfigOption) {
+            currentEditingKeybindOption = null;
+            return true;
+        }
         boolean b = super.mouseClicked(mouseButtonEvent, bl);
         simulateScroll();
         return b;
@@ -119,6 +128,7 @@ public class ConfigScreen extends Screen {
                     List<ConfigOption<?>> list = ConfigManager.categories.stream().flatMap(entry -> entry.getValue().stream()).toList();
                     for (ConfigOption<?> option : list) {
                         if (option instanceof BooleanConfigOption bool) {
+                            if(bool.isLocked()) continue;
                             bool.setValue(false);
                         }
                     }
@@ -137,6 +147,7 @@ public class ConfigScreen extends Screen {
                 if(result) {
                     List<ConfigOption<?>> list = ConfigManager.categories.stream().flatMap(entry -> entry.getValue().stream()).toList();
                     for (ConfigOption<?> option : list) {
+                        if(option.isLocked()) continue;
                         option.resetToDefault();
                     }
                     saveConfig();
@@ -167,6 +178,21 @@ public class ConfigScreen extends Screen {
                 }
             }
         }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        // if(event.input())
+        if(currentEditingKeybindOption instanceof BooleanConfigOption configOption) {
+            if(event.input() == InputConstants.KEY_ESCAPE) {
+                configOption.setKeyCode(0);
+            } else {
+                configOption.setKeyCode(event.input());
+            }
+            currentEditingKeybindOption = null;
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     private Tab[] getTabs() {
@@ -350,6 +376,8 @@ public class ConfigScreen extends Screen {
                 protected final ConfigOption<?> option;
                 protected final AbstractWidget widget;
                 protected final Button resetConfigButton;
+                protected final Button keybindButton;
+                protected final LockIconButton lockIconButton;
                 protected final ConfigTab tab;
                 public ConfigEntry(ConfigOption<?> option, ConfigTab tab) {
                     this.option = option;
@@ -449,11 +477,16 @@ public class ConfigScreen extends Screen {
                         component.append(translate("config.forcedisabled"));
                     }
                     widget.setTooltip(Tooltip.create(component));
-                }
-
-                @Override
-                public @NotNull List<? extends NarratableEntry> narratables() {
-                    return List.of(resetConfigButton, widget);
+                    keybindButton = Button.builder(
+                            Component.empty(),
+                            b -> currentEditingKeybindOption = option
+                    ).size(50, 20).build();
+                    lockIconButton = new LockIconButton(0, 0, b -> {
+                        if(b instanceof LockIconButton button) {
+                            button.setLocked(!button.isLocked());
+                            option.setLocked(button.isLocked());
+                        }
+                    });
                 }
 
                 @Override
@@ -470,6 +503,27 @@ public class ConfigScreen extends Screen {
                     resetConfigButton.setY(getContentY());
                     resetConfigButton.extractRenderState(guiGraphics, left, top, f);
 
+                    keybindButton.active = option instanceof BooleanConfigOption;
+                    keybindButton.setX(widget.getX() - resetConfigButton.getWidth() - keybindButton.getWidth());
+                    keybindButton.setY(getContentY());
+                    keybindButton.extractRenderState(guiGraphics, left, top, f);
+                    Component keybindDisplayName = InputConstants.Type.KEYBOARD.getOrCreate(option instanceof BooleanConfigOption booleanConfigOption ? booleanConfigOption.getKeyCode() : 0).getDisplayName();
+                    if (currentEditingKeybindOption == option) {
+                        keybindButton.setMessage(Component.literal("> ")
+                                .append(keybindDisplayName.copy().withStyle(ChatFormatting.WHITE, ChatFormatting.UNDERLINE))
+                                .append(" <")
+                                .withStyle(ChatFormatting.YELLOW));
+                    } else {
+                        keybindButton.setMessage(keybindDisplayName);
+                    }
+
+                    lockIconButton.active = !option.isLocked() || InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+                    lockIconButton.setX(widget.getX() - resetConfigButton.getWidth() - keybindButton.getWidth() - lockIconButton.getWidth());
+                    lockIconButton.setY(getContentY());
+                    lockIconButton.extractRenderState(guiGraphics, left, top, f);
+                    lockIconButton.setTooltip(Tooltip.create(Component.literal("锁定后, 底部的重置所有配置项和关闭所有配置项将不会作用于被锁定的配置项. 若要解锁配置项, 按住Shift并点击以解锁")));
+                    lockIconButton.setLocked(option.isLocked());
+
                     if(widget instanceof Button button) {
                         button.setMessage(Component.literal(option.getI18nValue()));
                     } else if(widget instanceof EditBox editBox) {
@@ -485,8 +539,13 @@ public class ConfigScreen extends Screen {
                 }
 
                 @Override
+                public @NotNull List<? extends NarratableEntry> narratables() {
+                    return List.of(lockIconButton, keybindButton, resetConfigButton, widget);
+                }
+
+                @Override
                 public @NotNull List<? extends GuiEventListener> children() {
-                    return List.of(resetConfigButton, widget);
+                    return List.of(lockIconButton, keybindButton, resetConfigButton, widget);
                 }
             }
 

@@ -54,6 +54,7 @@
     "MixinHttpUtilDownload",
     "MixinIngameClick",
     "MixinInputSimulatorHook",
+    "MixinKeyboardListenable",
     "MixinKeyMappingFix",
     "MixinLevelRenderer",
     "MixinLevelRendererAccessor",

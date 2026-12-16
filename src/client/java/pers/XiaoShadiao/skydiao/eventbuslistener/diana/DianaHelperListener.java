@@ -898,7 +898,7 @@ public class DianaHelperListener extends AbstractListener {
      * 玩家死亡时，附近正在处理的点位视为失败，延迟 10 tick 后移除。
      */
     private void handlePlayerDeathMessage(String message) {
-        if (!message.trim().startsWith("☠ You")) {
+        if (!message.trim().startsWith("☠ You ")) {
             return;
         }
         delayTickExecutor.delayExec(this::removeFailedPoints, FAILED_POINT_REMOVE_DELAY_TICKS);

@@ -367,8 +367,12 @@ final class MobPreviewWidget extends WidgetWithBounds {
                 ? PlayerModelType.SLIM
                 : PlayerModelType.WIDE;
         PlayerSkin base = DefaultPlayerSkin.getDefaultSkin();
+        // 单参构造会把 texturePath 推导成 textures/<path>.png，和动态注册的纹理 identifier 对不上，
+        // AvatarRenderer 直接使用 texturePath 取纹理，导致紫黑 missing texture。
+        // 这里用双参构造，把 texturePath 显式指向已注册的纹理。
+        ClientAsset.ResourceTexture body = new ClientAsset.ResourceTexture(texture, texture);
         player.setSkin(PlayerSkin.insecure(
-                new ClientAsset.ResourceTexture(texture),
+                body,
                 base.cape(),
                 base.elytra(),
                 model

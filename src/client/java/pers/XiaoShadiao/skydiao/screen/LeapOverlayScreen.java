@@ -1,9 +1,11 @@
 package pers.XiaoShadiao.skydiao.screen;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.PlayerSkinRenderCache;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -22,6 +24,7 @@ import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.hud.DungeonMapHUD;
 import pers.XiaoShadiao.skydiao.hud.XSDHUD;
+import pers.XiaoShadiao.skydiao.keybinds.KeyBindsManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonClass;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
@@ -77,6 +80,11 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     /** 推荐槽位里的玩家（从主列表复制，位置单独计算）。 */
     private final List<Entry> recommended = new ArrayList<>();
     /**
+     * 槽位上一次的头颅数据。点击 Leap 会拿起对应头颅，槽位在关闭前的 1 tick 内会变空，
+     * 这里用变空前的数据兜底，避免按钮闪一下消失或变样。
+     */
+    private final Map<Integer, Entry> entryCache = new HashMap<>();
+    /**
      * 玩家名 -> 最后一次看到的职业。玩家死亡后 tab 行会变成 {@code (DEAD)}，靠缓存保住原职业，
      * 不然职业会退化成 Unknown、排序和颜色也会错。
      */
@@ -95,6 +103,8 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     private int recommendLabelY;
     /** 鼠标悬停到的地图玩家标记。 */
     private UUID hoveredMapPlayer;
+    /** 快捷键已经触发过 Leap，防止长按/重复事件连续点槽位。 */
+    private boolean quickLeapTriggered;
 
     public LeapOverlayScreen(ChestMenu menu, Component title) {
         super(menu, ToolList.mc.player.getInventory(), title, 450, 500);
@@ -141,12 +151,23 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
         for (int slot = 0; slot < containerSlots && slot < menu.slots.size(); slot++) {
             ItemStack stack = menu.slots.get(slot).getItem();
             items.add(stack.copy());
-            if (!stack.is(Items.PLAYER_HEAD) || !stack.has(DataComponents.PROFILE)) continue;
+            if (stack.isEmpty()) {
+                // 点击 Leap 后头颅被拿起，槽位会短暂变空，沿用变空前的数据
+                Entry cached = entryCache.get(slot);
+                if (cached != null) found.add(cached);
+                continue;
+            }
+            if (!stack.is(Items.PLAYER_HEAD) || !stack.has(DataComponents.PROFILE)) {
+                entryCache.remove(slot);
+                continue;
+            }
             ResolvableProfile profile = stack.get(DataComponents.PROFILE);
             if (profile == null) continue;
             String name = stack.getHoverName().getString();
             DungeonClass dungeonClass = CLASS_CACHE.getOrDefault(name, DungeonClass.UNKNOWN);
-            found.add(new Entry(profile, name, dungeonClass, statusOf(stack), menu.containerId, slot));
+            Entry entry = new Entry(profile, name, dungeonClass, statusOf(stack), menu.containerId, slot);
+            entryCache.put(slot, entry);
+            found.add(entry);
         }
         lastItems = items.size() == containerSlots ? items : null;
         found.sort(Comparator.comparing((Entry entry) -> entry.dungeonClass.displayName())
@@ -322,18 +343,31 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
 
         for (Entry entry : entries) {
             // 地图上悬停到对应队友时也高亮按钮
-            drawEntry(graphics, entry, entry == buttonHovered || isHoveredOnMap(entry));
+            drawEntry(graphics, entry, entry == buttonHovered || isHoveredOnMap(entry),
+                    quickKeyForSlot(entry.slot));
         }
         if (!recommended.isEmpty()) {
             Component label = Component.literal("推荐Leap").withColor(0xFF55FFFF);
             graphics.centeredText(MC.font, label, width / 2, recommendLabelY, 0xFFFFFFFF);
         }
-        for (Entry entry : recommended) {
-            drawEntry(graphics, entry, entry == buttonHovered || isHoveredOnMap(entry));
+        for (int i = 0; i < recommended.size(); i++) {
+            Entry entry = recommended.get(i);
+            KeyMapping quickKey = i == 0 ? KeyBindsManager.leapRecommendLeft : KeyBindsManager.leapRecommendRight;
+            drawEntry(graphics, entry, entry == buttonHovered || isHoveredOnMap(entry), quickKey);
         }
     }
 
-    private void drawEntry(GuiGraphicsExtractor graphics, Entry entry, boolean hovered) {
+    private static KeyMapping quickKeyForSlot(int slot) {
+        return switch (slot) {
+            case 0 -> KeyBindsManager.leapTopLeft;
+            case 1 -> KeyBindsManager.leapTopRight;
+            case 2 -> KeyBindsManager.leapBottomLeft;
+            case 3 -> KeyBindsManager.leapBottomRight;
+            default -> null;
+        };
+    }
+
+    private void drawEntry(GuiGraphicsExtractor graphics, Entry entry, boolean hovered, KeyMapping quickKey) {
         graphics.fill(entry.x, entry.y, entry.x + buttonWidth, entry.y + buttonHeight,
                 hovered ? 0xFF3A5A8A : 0xFF202020);
         RenderUtils.drawOutlineRect(graphics, entry.x + 1, entry.y + 1,
@@ -354,6 +388,27 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
             Component statusText = Component.literal(entry.status.text).withColor(entry.status.textColor);
             graphics.centeredText(MC.font, statusText, centreX, entry.y + buttonHeight - 14, 0xFFFFFFFF);
         }
+
+        drawQuickKey(graphics, entry, quickKey);
+    }
+
+    /** 在按钮右下角画快捷键名字；外框用职业色，右边/下边和按钮 outline 重合。 */
+    private void drawQuickKey(GuiGraphicsExtractor graphics, Entry entry, KeyMapping quickKey) {
+        if (quickKey == null || quickKey.isUnbound()) return;
+        String keyName = quickKey.getTranslatedKeyMessage().getString();
+        if (keyName.isBlank()) return;
+
+        int padding = 2;
+        int textWidth = MC.font.width(keyName);
+        int textHeight = MC.font.lineHeight;
+        int right = entry.x + buttonWidth - 1;
+        int bottom = entry.y + buttonHeight - 1;
+        int left = right - textWidth - padding * 2;
+        int top = bottom - textHeight - padding * 2;
+
+        graphics.fill(left, top, right, bottom, 0xFF151515);
+        RenderUtils.drawOutlineRect(graphics, left, top, right, bottom, entry.dungeonClass.color());
+        graphics.text(MC.font, Component.literal(keyName), left + padding, top + padding, 0xFFFFFFFF);
     }
 
     private void drawHead(GuiGraphicsExtractor graphics, ResolvableProfile profile, int x, int y) {
@@ -366,6 +421,58 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
                     return uuid == null ? DefaultPlayerSkin.getDefaultSkin() : DefaultPlayerSkin.get(uuid);
                 });
         PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, headSize);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (quickLeapTriggered) return super.keyPressed(event);
+
+        if (KeyBindsManager.leapTopLeft.matches(event)) {
+            quickLeapSlot(0);
+            return true;
+        }
+        if (KeyBindsManager.leapTopRight.matches(event)) {
+            quickLeapSlot(1);
+            return true;
+        }
+        if (KeyBindsManager.leapBottomLeft.matches(event)) {
+            quickLeapSlot(2);
+            return true;
+        }
+        if (KeyBindsManager.leapBottomRight.matches(event)) {
+            quickLeapSlot(3);
+            return true;
+        }
+        if (KeyBindsManager.leapRecommendLeft.matches(event)) {
+            quickLeapRecommended(0);
+            return true;
+        }
+        if (KeyBindsManager.leapRecommendRight.matches(event)) {
+            quickLeapRecommended(1);
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
+    /** 快捷键：按 2x2 主槽位编号（0=左上，1=右上，2=左下，3=右下）触发。 */
+    private void quickLeapSlot(int slot) {
+        for (Entry entry : entries) {
+            if (entry.slot == slot) {
+                quickLeap(entry);
+                return;
+            }
+        }
+    }
+
+    /** 快捷键：按推荐槽位下标（0=左，1=右）触发。 */
+    private void quickLeapRecommended(int index) {
+        if (index < recommended.size()) quickLeap(recommended.get(index));
+    }
+
+    private void quickLeap(Entry entry) {
+        if (quickLeapTriggered) return;
+        quickLeapTriggered = true;
+        clickEntry(entry);
     }
 
     @Override

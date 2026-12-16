@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,10 +39,11 @@ import java.util.regex.Pattern;
  * <p>Hypixel 不提供背包/末影箱 API，所以只有打开过一次的页才有数据。
  * 未缓存的页在预览界面显示“点击加载”，点击后发送对应指令打开容器。
  */
-public final class ContainerStorageCache {
+public final class ContainerStorageCache implements PlayerProfileStore.ProfileAwareCache {
 
     public static final ContainerStorageCache INSTANCE = new ContainerStorageCache();
 
+    private static final String CACHE_FOLDER = "storage-preview";
     private static final Logger LOGGER = LogManager.getLogger("XSD ContainerPreview");
     private static final Pattern ENDER_CHEST_TITLE =
             Pattern.compile("^Ender Chest\\s*(?:✦\\s*)?\\((\\d+)/(\\d+)\\)$");
@@ -53,13 +53,13 @@ public final class ContainerStorageCache {
     private final Map<String, CachedPage> pages = new HashMap<>();
     /** 页面 key -> 是否已解锁；没有记录的页面按未知处理（保持可点击）。 */
     private final Map<String, Boolean> availability = new HashMap<>();
-    private final PlayerProfileStore profiles = new PlayerProfileStore("storage-preview");
     private Path loadedFile;
     private volatile boolean loaded;
     private volatile boolean dirty;
     private long lastSaveTime;
 
     private ContainerStorageCache() {
+        PlayerProfileStore.register(this);
     }
 
     public record CachedPage(int rows, List<ItemStack> items) {
@@ -76,37 +76,24 @@ public final class ContainerStorageCache {
         return pages.get(page.key());
     }
 
-    /**
-     * 由聊天栏的 {@code Profile ID: <uuid>} 调用。
-     * 缓存文件按 玩家 UUID / Profile ID 分开，避免切 profile 后看到别的存档容器。
-     */
-    public void setProfileId(String newProfileId) {
-        if (newProfileId == null || newProfileId.isBlank()) {
-            return;
-        }
-        // 先同步玩家 UUID，避免 Profile ID 先于首次 tick 到达时落到 unknown-player 目录。
-        ensureIdentity();
-
-        String normalized = newProfileId.toLowerCase(Locale.ROOT);
-        if (normalized.equals(profiles.profileId())) {
-            return;
-        }
-
-        // 切换存档前先把当前存档里还没落盘的页面写回旧文件。
+    @Override
+    public void flushBeforeProfileChange() {
         if (dirty && ToolList.mc.level != null) {
             save();
         }
+    }
 
-        boolean previousUnknown = profiles.isUnknownProfile();
-        Map<String, CachedPage> previousPages = previousUnknown ? Map.copyOf(pages) : Map.of();
+    @Override
+    public void reloadForProfile(boolean migrateUnknownData) {
+        Map<String, CachedPage> previousPages =
+                migrateUnknownData ? Map.copyOf(pages) : Map.of();
         Map<String, Boolean> previousAvailability =
-                previousUnknown ? Map.copyOf(availability) : Map.of();
+                migrateUnknownData ? Map.copyOf(availability) : Map.of();
 
-        profiles.setProfileId(normalized);
         pages.clear();
         availability.clear();
         loaded = false;
-        loadedFile = profiles.currentFile();
+        loadedFile = currentFile();
         dirty = false;
         ensureLoaded();
 
@@ -122,7 +109,7 @@ public final class ContainerStorageCache {
     }
 
     public void ensureLoaded() {
-        ensureIdentity();
+        PlayerProfileStore.syncPlayer();
         if (loaded || ToolList.mc.level == null) {
             return;
         }
@@ -196,17 +183,8 @@ public final class ContainerStorageCache {
         }
     }
 
-    private void ensureIdentity() {
-        if (profiles.ensureIdentity()) {
-            pages.clear();
-            availability.clear();
-            loaded = false;
-            loadedFile = null;
-        }
-    }
-
-    private Path currentFile() {
-        return profiles.currentFile();
+    private static Path currentFile() {
+        return PlayerProfileStore.currentFile(CACHE_FOLDER);
     }
 
     /**

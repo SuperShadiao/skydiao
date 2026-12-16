@@ -42,7 +42,9 @@ public class MixinReportTypeCustomMessage {
                     "If you have any further questions or concerns, please let us know. " +
                     "Dorothea, " +
                     "Customer Support " +
-                    "Hypixel Inc."
+                    "Hypixel Inc.",
+            "唉又崩又崩\uD83D\uDE21你遇到解决不了的事情就崩端啊兄弟\uD83D\uDE02你在现实中\uD83D\uDE14遇到一个解决不了的事情\uD83D\uDE12你能崩端吗☹\uFE0F我问你\uD83E\uDDD0现实\uD83D\uDE05现实中考不了好成绩\uD83C\uDF92哎\uD83D\uDE14我崩端\uD83D\uDE14上班升不了职\uD83D\uDC5C我崩端\uD83D\uDE14你打游戏能崩端\uD83D\uDE21你现实中能崩端吗兄弟\uD83D\uDE21什么都依赖崩端啊\uD83D\uDE13遇到喜欢的女孩❤\uFE0F表白不同意\uD83D\uDC94我崩端\uD83D\uDE21我崩端\uD83D\uDE21游戏里面可以崩端\uD83D\uDE28你现实中怎么办啊\uD83D\uDE13",
+            "哎又开马口, 你们觉得累的时候就开马口是吧, 你现实怎么办, 你能马口自动赚钱吗"
     );
 
     @Overwrite

@@ -292,7 +292,10 @@ public class PathFinderV2 {
      * ctx 提供反向路径历史，可用 ctx.reversed(maxSteps) 惰性遍历。
      */
     private boolean canMove(PathContext ctx, SearchKey next) {
-        if (BlockHelper.hasCollision(next.pos()) || BlockHelper.hasCollision(next.pos().above())) {
+//        if (BlockHelper.hasCollision(next.pos()) || BlockHelper.hasCollision(next.pos().above())) {
+//            return false;
+//        }
+        if(BlockHelper.hasCollisionBetween(ctx.current.pos(), next.pos()) || BlockHelper.hasCollisionBetween(next.pos().above(), next.pos())) {
             return false;
         }
         if (next.type().isJumpMove()) {
