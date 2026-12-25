@@ -39,7 +39,6 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static pers.XiaoShadiao.skydiao.utils.i18n.CrowdinI18nManager.translate;
 
@@ -50,7 +49,6 @@ public class ConfigScreen extends Screen {
     private TabNavigationBar tabNavigationBar;
 
     private final Screen lastScreen;
-    private final ActionConfigOption subMenu;
 
     private Tab[] tabs;
 
@@ -87,22 +85,8 @@ public class ConfigScreen extends Screen {
     }
 
     public ConfigScreen(Screen lastScreen) {
-        this(lastScreen, null);
-    }
-
-    public ConfigScreen(Screen lastScreen, ActionConfigOption subMenu) {
-        super(Component.literal(subMenu == null ? "SkyDiao Mod" : subMenu.getI18nName()));
+        super(Component.literal("SkyDiao Mod"));
         this.lastScreen = lastScreen;
-        this.subMenu = subMenu;
-    }
-
-    private List<ConfigOption<?>> editableOptions() {
-        if (subMenu != null) return subMenu.getSubOptions();
-        return ConfigManager.categories.stream()
-                .flatMap(category -> category.getValue().stream())
-                .flatMap(option -> option instanceof ActionConfigOption action
-                        ? action.getSubOptions().stream() : Stream.of(option))
-                .toList();
     }
 
     @Override
@@ -129,35 +113,36 @@ public class ConfigScreen extends Screen {
         LinearLayout topFooterButtons = linearLayout.addChild(LinearLayout.horizontal().spacing(6));
         LinearLayout bottomFooterButtons = linearLayout.addChild(LinearLayout.horizontal().spacing(4));
 
-        String scope = subMenu == null ? "gui.configsettings." : "gui.configsettings.submenu.";
-        topFooterButtons.addChild(Button.builder(Component.literal("§c" + translate(scope + "disableall")), (button) -> {
+        topFooterButtons.addChild(Button.builder(Component.literal("§c" + translate("gui.configsettings.disableall")), (button) -> {
             minecraft.gui.setScreen(new ConfirmScreen(result -> {
                 if(result) {
-                    for (ConfigOption<?> option : editableOptions()) {
+                    List<ConfigOption<?>> list = ConfigManager.categories.stream().flatMap(entry -> entry.getValue().stream()).toList();
+                    for (ConfigOption<?> option : list) {
                         if (option instanceof BooleanConfigOption bool) {
                             bool.setValue(false);
                         }
                     }
                     saveConfig();
                 }
-                minecraft.gui.setScreen(new ConfigScreen(lastScreen, subMenu));
-            }, Component.literal("§c" + translate(scope + "disableall")), Component.literal("§c" + translate(scope + "disableallconfirm"))));
+                minecraft.gui.setScreen(new ConfigScreen(lastScreen));
+            }, Component.literal("§c" + translate("gui.configsettings.disableall")), Component.literal("§c" + translate("gui.configsettings.disableallconfirm"))));
         }).size(151, 20).build());
 
         bottomFooterButtons.addChild(Button.builder(Component.literal("§eQQ | Discord"), (button) -> Blaze3D.openUri(URI.create("https://xiaoshadiao.club/about"))).size(100, 20).build());
         bottomFooterButtons.addChild(Button.builder(Component.literal("§6" + translate("gui.configsettings.buttonsaveback")), this::onClose).size(100, 20).build());
         bottomFooterButtons.addChild(Button.builder(Component.literal("§a" + translate("gui.configsettings.buttonfriendlink")), (button) -> Blaze3D.openUri(URI.create("https://xiaoshadiao.club/friendlinks"))).size(100, 20).build());
 
-        topFooterButtons.addChild(Button.builder(Component.literal("§c" + translate(scope + "resetalltodefault")), (button) -> {
+        topFooterButtons.addChild(Button.builder(Component.literal("§c" + translate("gui.configsettings.resetalltodefault")), (button) -> {
             minecraft.gui.setScreen(new ConfirmScreen(result -> {
                 if(result) {
-                    for (ConfigOption<?> option : editableOptions()) {
+                    List<ConfigOption<?>> list = ConfigManager.categories.stream().flatMap(entry -> entry.getValue().stream()).toList();
+                    for (ConfigOption<?> option : list) {
                         option.resetToDefault();
                     }
                     saveConfig();
                 }
-                minecraft.gui.setScreen(new ConfigScreen(lastScreen, subMenu));
-            }, Component.literal("§c" + translate(scope + "resetalltodefault")), Component.literal("§c" + translate(scope + "resetalltodefaultconfirm"))));
+                minecraft.gui.setScreen(new ConfigScreen(lastScreen));
+            }, Component.literal("§c" + translate("gui.configsettings.resetalltodefault")), Component.literal("§c" + translate("gui.configsettings.resetalltodefaultconfirm"))));
         }).size(151, 20).build());
 
         this.layout.visitWidgets(abstractWidget -> {
@@ -185,9 +170,6 @@ public class ConfigScreen extends Screen {
     }
 
     private Tab[] getTabs() {
-        if (subMenu != null) {
-            return new Tab[]{new ConfigTab(title, subMenu.getSubOptions())};
-        }
         List<ConfigTab> list = ConfigManager.categories.stream().map(entry -> new ConfigTab(entry.getKey(), entry.getValue())).collect(Collectors.toList());
         list.add(new SearchConfigTab());
         if(ToolList.getInstance().isDevEnvironment()) {
@@ -333,11 +315,7 @@ public class ConfigScreen extends Screen {
         public ConfigList configList;
 
         public ConfigTab(String categoryName, List<ConfigOption<?>> configOptions) {
-            this(Component.literal(translate("configcategory." + categoryName)), configOptions);
-        }
-
-        private ConfigTab(Component title, List<ConfigOption<?>> configOptions) {
-            super(title);
+            super(Component.literal(translate("configcategory." + categoryName)));
             this.configOptions = configOptions;
             configList = getListInstance();
             this.layout.addChild(configList,0,0);

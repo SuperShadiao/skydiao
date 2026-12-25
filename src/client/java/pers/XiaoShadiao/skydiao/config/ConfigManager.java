@@ -116,7 +116,6 @@ public class ConfigManager {
     public static final List<BooleanConfigOption> reiOptions = List.of(
             reiItems, reiGroups, reiCrafting, reiForge, reiNpcShop, reiKatUpgrade, reiNpcLocation,
             reiWiki, reiMobDrops, reiTooltip, reiTransfer, reiComparator, reiHideVanilla, reiRecipeSync);
-    public static final ActionConfigOption openReiConfig = new ActionConfigOption("openreiconfig", reiOptions);
     public static final BooleanConfigOption dyingtip = new BooleanConfigOption("dyingtip", false);
     public static final StringConfigOption inventoryFilterRegex = new StringConfigOption("inventoryfilterregex", "");
     public static final StringConfigOption inventoryFilterRegexList = new StringConfigOption("inventoryfilterregexlist", "[]");
@@ -590,7 +589,7 @@ public class ConfigManager {
                     handSwingSpeedMultiplier,
                     itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
                     quickNav, openQuickNavConfig,
-                    betterStorage, openReiConfig,
+                    betterStorage,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,
                     statusBarHealthIcon, statusBarManaIcon, statusBarDefenseIcon,
                     statusBarExperienceIcon, statusBarSpeedIcon, statusBarAirIcon, statusBarVitalityIcon,
@@ -598,6 +597,7 @@ public class ConfigManager {
                     blockOverlay, blockOverlayColor, blockOverlayRainbowMode, blockOverlayRainbowModeSpeed, blockOverlayAllowInAdvantureMode, blockOverlayAlpha
             )),
             Map.entry("ravengard", List.of(ravengardHelper, ravengardQueueMessage)),
+            Map.entry("REI", List.<ConfigOption<?>>copyOf(reiOptions)),
             Map.entry("杂项", List.of(autoHypeTrain, autoHypeTrainManbaOut))
     );
 
