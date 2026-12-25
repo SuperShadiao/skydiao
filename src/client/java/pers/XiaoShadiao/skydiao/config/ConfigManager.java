@@ -685,7 +685,6 @@ public class ConfigManager {
             Int2ObjectMap.entry(7, List.of(statusBars))
     );
 
-    private static List<String> disabledFeatures = Collections.emptyList();
     private static List<Boolean> savedReiOptions;
 
     static {
