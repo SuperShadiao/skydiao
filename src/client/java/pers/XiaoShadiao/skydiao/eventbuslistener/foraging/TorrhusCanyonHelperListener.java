@@ -112,7 +112,7 @@ public class TorrhusCanyonHelperListener extends AbstractForagingListener {
                                 state.getValueOrElse(BeehiveBlock.HONEY_LEVEL, 0) == BeehiveBlock.MAX_HONEY_LEVELS &&
                                 mc.level.getBlockState(targetBlockPos.below()).getBlock() instanceof FenceBlock
                         ) {
-                            honeyPoses.add(targetBlockPos);
+                            if(!honeyPoses.contains(targetBlockPos)) honeyPoses.add(targetBlockPos);
                         }
                     }
                 }
