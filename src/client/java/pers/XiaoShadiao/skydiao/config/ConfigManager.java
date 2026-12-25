@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
@@ -14,6 +15,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import pers.XiaoShadiao.skydiao.appendage.utils.posrecord.RecordPos;
+import pers.XiaoShadiao.skydiao.compat.rei.SkydiaoReiPlugin;
 import pers.XiaoShadiao.skydiao.config.option.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bilibili.BLiveListener;
@@ -98,6 +100,23 @@ public class ConfigManager {
     public static final BooleanConfigOption chocolateFactoryShortcut = new BooleanConfigOption("chocolatefactoryshortcut", false);
     public static final BooleanConfigOption inventoryFilter = new BooleanConfigOption("skyblockinventoryitemfilter", false);
     public static final BooleanConfigOption betterStorage = new BooleanConfigOption("betterstorage", true);
+    public static final BooleanConfigOption reiItems = new BooleanConfigOption("reiitems", true);
+    public static final BooleanConfigOption reiGroups = new BooleanConfigOption("reigroups", true);
+    public static final BooleanConfigOption reiCrafting = new BooleanConfigOption("reicrafting", true);
+    public static final BooleanConfigOption reiForge = new BooleanConfigOption("reiforge", true);
+    public static final BooleanConfigOption reiNpcShop = new BooleanConfigOption("reinpcshop", true);
+    public static final BooleanConfigOption reiKatUpgrade = new BooleanConfigOption("reikatupgrade", true);
+    public static final BooleanConfigOption reiNpcLocation = new BooleanConfigOption("reinpclocation", true);
+    public static final BooleanConfigOption reiWiki = new BooleanConfigOption("reiwiki", true);
+    public static final BooleanConfigOption reiMobDrops = new BooleanConfigOption("reimobdrops", true);
+    public static final BooleanConfigOption reiTooltip = new BooleanConfigOption("reitooltip", true);
+    public static final BooleanConfigOption reiTransfer = new BooleanConfigOption("reitransfer", true);
+    public static final BooleanConfigOption reiComparator = new BooleanConfigOption("reicomparator", true);
+    public static final BooleanConfigOption reiHideVanilla = new BooleanConfigOption("reihidevanilla", true);
+    public static final BooleanConfigOption reiRecipeSync = new BooleanConfigOption("reirecipesync", true);
+    public static final List<BooleanConfigOption> reiOptions = List.of(
+            reiItems, reiGroups, reiCrafting, reiForge, reiNpcShop, reiKatUpgrade, reiNpcLocation,
+            reiWiki, reiMobDrops, reiTooltip, reiTransfer, reiComparator, reiHideVanilla, reiRecipeSync);
     public static final BooleanConfigOption dyingtip = new BooleanConfigOption("dyingtip", false);
     public static final StringConfigOption inventoryFilterRegex = new StringConfigOption("inventoryfilterregex", "");
     public static final StringConfigOption inventoryFilterRegexList = new StringConfigOption("inventoryfilterregexlist", "[]");
@@ -601,6 +620,7 @@ public class ConfigManager {
                     blockOverlay, blockOverlayColor, blockOverlayRainbowMode, blockOverlayRainbowModeSpeed, blockOverlayAllowInAdvantureMode, blockOverlayAlpha
             )),
             Map.entry("ravengard", List.of(ravengardHelper, ravengardQueueMessage)),
+            Map.entry("REI", List.<ConfigOption<?>>copyOf(reiOptions)),
             Map.entry("杂项", List.of(autoHypeTrain, autoHypeTrainManbaOut))
     );
 
@@ -644,6 +664,14 @@ public class ConfigManager {
         } catch (IOException e) {
             e.printStackTrace();
         }
+        // 一次保存可能修改多项，统一重载一次，避免每次点击都重建物品列表。
+        if (savedReiOptions != null && FabricLoader.getInstance().isModLoaded("roughlyenoughitems")) {
+            List<Boolean> current = reiOptions.stream().map(BooleanConfigOption::getValue).toList();
+            if (!current.equals(savedReiOptions)) {
+                savedReiOptions = current;
+                ToolList.mc.execute(SkydiaoReiPlugin::onConfigChanged);
+            }
+        }
     }
 
     private static final Int2ObjectMap<List<ConfigOption<?>>> tryToResetToDefaultMap = Int2ObjectMap.ofEntries(
@@ -656,8 +684,12 @@ public class ConfigManager {
             Int2ObjectMap.entry(7, List.of(statusBars))
     );
 
+    private static List<String> disabledFeatures = Collections.emptyList();
+    private static List<Boolean> savedReiOptions;
+
     static {
         readConfig();
+        savedReiOptions = reiOptions.stream().map(BooleanConfigOption::getValue).toList();
     }
 
     private static void readConfig() {
@@ -797,8 +829,6 @@ public class ConfigManager {
             log.error("Check disabled features timed out", e);
         }
     }
-
-    private static List<String> disabledFeatures = Collections.emptyList();
 
     public static void setDisabledFeatures(List<String> list) {
         disabledFeatures = Collections.unmodifiableList(list);
