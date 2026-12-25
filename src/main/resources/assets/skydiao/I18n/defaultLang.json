@@ -43,7 +43,8 @@
     "farming": "农业类",
     "fishing": "钓鱼类",
     "ravengard": "Ravengard",
-    "IRC设置": "IRC设置"
+    "IRC设置": "IRC设置",
+    "REI": "REI"
   },
   "config": {
     "0": "§c关",
@@ -2043,12 +2044,6 @@
       "buttonhelptranslate": "帮助翻译"
     },
     "configsettings": {
-      "submenu": {
-        "disableall": "关闭本页所有选项",
-        "disableallconfirm": "确认关闭本页所有选项吗？其他页面的设置将保持不变。",
-        "resetalltodefault": "恢复本页默认值",
-        "resetalltodefaultconfirm": "确认恢复本页的默认设置吗？其他页面的设置将保持不变。"
-      },
       "buttonfriendlink": "友情链接",
       "buttonsaveback": "保存并返回",
       "tip1": "§d输入框只能输入§c§n数字§d, 输入其他字符§c§n后果自负",
