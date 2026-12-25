@@ -109,6 +109,7 @@ public class ConfigManager {
     public static final BooleanConfigOption reiNpcLocation = new BooleanConfigOption("reinpclocation", true);
     public static final BooleanConfigOption reiWiki = new BooleanConfigOption("reiwiki", true);
     public static final BooleanConfigOption reiMobDrops = new BooleanConfigOption("reimobdrops", true);
+    public static final BooleanConfigOption reiReforge = new BooleanConfigOption("reireforge", true);
     public static final BooleanConfigOption reiTooltip = new BooleanConfigOption("reitooltip", true);
     public static final BooleanConfigOption reiTransfer = new BooleanConfigOption("reitransfer", true);
     public static final BooleanConfigOption reiComparator = new BooleanConfigOption("reicomparator", true);
@@ -116,7 +117,7 @@ public class ConfigManager {
     public static final BooleanConfigOption reiRecipeSync = new BooleanConfigOption("reirecipesync", true);
     public static final List<BooleanConfigOption> reiOptions = List.of(
             reiItems, reiGroups, reiCrafting, reiForge, reiNpcShop, reiKatUpgrade, reiNpcLocation,
-            reiWiki, reiMobDrops, reiTooltip, reiTransfer, reiComparator, reiHideVanilla, reiRecipeSync);
+            reiWiki, reiMobDrops, reiReforge, reiTooltip, reiTransfer, reiComparator, reiHideVanilla, reiRecipeSync);
     public static final BooleanConfigOption dyingtip = new BooleanConfigOption("dyingtip", false);
     public static final StringConfigOption inventoryFilterRegex = new StringConfigOption("inventoryfilterregex", "");
     public static final StringConfigOption inventoryFilterRegexList = new StringConfigOption("inventoryfilterregexlist", "[]");

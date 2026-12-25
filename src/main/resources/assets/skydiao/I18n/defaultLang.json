@@ -1742,6 +1742,10 @@
       "configname": "§e怪物掉落",
       "description": "§e按 R 查看掉落来源，按 U 查看怪物掉落表。"
     },
+    "reireforge": {
+      "configname": "§eReforge 前缀",
+      "description": "§e右键武器/工具查看可打的前缀，右键 Reforge 石头查看它对应的前缀。"
+    },
     "reitooltip": {
       "configname": "§e物品 ID 提示",
       "description": "§e在 REI 物品提示中显示 SkyBlock ID 和来源。"

@@ -3,6 +3,7 @@ package pers.XiaoShadiao.skydiao.compat.rei;
 import me.shedaniel.rei.api.client.registry.display.DynamicDisplayGenerator;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import net.minecraft.world.item.ItemStack;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 import pers.XiaoShadiao.skydiao.utils.neu.Reforge;
@@ -29,6 +30,9 @@ public class ReforgeDisplayGenerator implements DynamicDisplayGenerator<ReforgeD
 
     @Override
     public Optional<List<ReforgeDisplay>> getUsageFor(EntryStack<?> entry) {
+        if (!ConfigManager.reiReforge.getValue()) {
+            return Optional.empty();
+        }
         if (!(entry.getValue() instanceof ItemStack stack)) {
             return Optional.empty();
         }

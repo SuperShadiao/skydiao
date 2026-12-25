@@ -64,7 +64,7 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     private static boolean usesItemDataOnClient() {
         return ConfigManager.reiItems.getValue() || hasRecipes() || ConfigManager.reiNpcLocation.getValue()
                 || ConfigManager.reiWiki.getValue() || ConfigManager.reiMobDrops.getValue()
-                || ConfigManager.reiTooltip.getValue();
+                || ConfigManager.reiReforge.getValue() || ConfigManager.reiTooltip.getValue();
     }
 
     // REI 每次重载都会重新获取插件，关闭时跳过所有客户端注册回调。
@@ -108,7 +108,11 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
             registry.add(new NpcTrackCategory());
             registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.COMPASS)));
         }
-        registry.add(new ReforgeCategory());
+        if (ConfigManager.reiReforge.getValue()) {
+            registry.add(new ReforgeCategory());
+            registry.addWorkstations(CategoryIdentifier.of(ReforgeDisplay.CATEGORY_ID),
+                    EntryStacks.of(new ItemStack(Items.ANVIL)));
+        }
         if (ConfigManager.reiMobDrops.getValue()) {
             registry.add(new MobDropCategory());
         }
@@ -116,19 +120,6 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
             registry.add(new WikiCategory());
             registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.BOOK)));
         }
-
-        if (!ConfigManager.reiHideVanilla.getValue()) return;
-        if (!ConfigManager.reiHideVanilla.getValue()) return;
-        registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID),
-                EntryStacks.of(new ItemStack(Items.COMPASS)));
-        registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID),
-                EntryStacks.of(new ItemStack(Items.BOOK)));
-        registry.addWorkstations(CategoryIdentifier.of(ReforgeDisplay.CATEGORY_ID),
-                EntryStacks.of(new ItemStack(Items.ANVIL)));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.CRAFTING_ID), EntryStacks.of(craftingIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.FORGE_ID), EntryStacks.of(forgeIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.NPC_SHOP_ID), EntryStacks.of(npcShopIcon));
-        registry.addWorkstations(CategoryIdentifier.of(SkyblockRecipeDisplay.KAT_ID), EntryStacks.of(katIcon));
 
         // 只有 Crafting 和 NPC Location 支持“+”；其他分类由 TransferHandler 判定为不可用，按钮会显示为禁用。
         registry.registerVisibilityPredicate(new CategoryVisibilityPredicate() {
@@ -221,7 +212,7 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
                 .noneMatch(generator -> generator instanceof MobDropDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new MobDropDisplayGenerator());
         }
-        if (registry.getGlobalDisplayGenerators().stream()
+        if (ConfigManager.reiReforge.getValue() && registry.getGlobalDisplayGenerators().stream()
                 .noneMatch(generator -> generator instanceof ReforgeDisplayGenerator)) {
             registry.registerGlobalDisplayGenerator(new ReforgeDisplayGenerator());
         }
