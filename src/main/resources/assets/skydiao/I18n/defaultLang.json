@@ -1706,10 +1706,6 @@
       "configname": "§e告示牌数字输入",
       "description": "§e银行存款/取款、Bazaar 数量与单价等输入牌支持 1k/1m/1b/1w(万)/1y(亿) 和算式，关闭界面时自动换算成数字"
     },
-    "openreiconfig": {
-      "configname": "§e物品管理器联动 (REI)",
-      "description": "§e设置物品列表与分组、合成、锻造、NPC 商店、Kat 升级、NPC 位置、Wiki、怪物掉落、物品 ID 提示和配方同步等。修改后保存并返回即可重载 REI。"
-    },
     "reiitems": {
       "configname": "§eSkyBlock 物品列表",
       "description": "§e进入 SkyBlock 后用 SkyBlock 物品替换 REI 列表。关闭后保留原列表，仍可从背包查询已开启的配方分类。"
