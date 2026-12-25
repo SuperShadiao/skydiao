@@ -31,6 +31,11 @@ public class ConfigOption<T> {
         return value;
     }
 
+    /** 用户设置的原始值, 不受远程禁用影响, 用于持久化 */
+    public T getRawValue() {
+        return value;
+    }
+
     public void setValue(T value) {
         this.value = value;
     }

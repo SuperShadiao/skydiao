@@ -33,16 +33,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public class ConfigManager {
 
     private static final Logger log = LogManager.getLogger();
+
+    // 必须在读取配置的静态初始化块之前声明, 否则初始化期间调用 getValue() 会空指针
+    private static volatile List<String> disabledFeatures = Collections.emptyList();
 
     public static final File config_folder = Paths.get(ToolList.mc.gameDirectory.getPath(), "config", "小沙雕_config", "skydiao").toFile();
     public static final File configFile = getCustomConfigFileName("config.json");
@@ -644,7 +643,8 @@ public class ConfigManager {
             if (option instanceof ActionConfigOption) {
                 continue;
             }
-            Object value = option.getValue();
+            // 保存用户的原始设置, 避免被远程禁用的功能以 false 写入配置
+            Object value = option.getRawValue();
             switch (value) {
                 case Boolean value2 -> jo.addProperty(option.getName(), value2);
                 case Integer value2 -> jo.addProperty(option.getName(), value2);
@@ -694,6 +694,7 @@ public class ConfigManager {
     }
 
     private static void readConfig() {
+        boolean needSave = false;
         try {
             JsonObject jo = JsonParser.parseString(FileUtils.readFileToString(configFile, StandardCharsets.UTF_8)).getAsJsonObject();
             for (ConfigOption<?> option : optionList) {
@@ -721,9 +722,7 @@ public class ConfigManager {
                     }
                 }
             }
-            if (resetToDefault()) {
-                saveConfig();
-            }
+            needSave = resetToDefault();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -741,6 +740,14 @@ public class ConfigManager {
                 }
             }
         } catch (Exception ignored) {}
+        // saveConfig 会同时写入 configExtraData, 必须等快捷键和锁定状态读取完再保存, 否则会被清空
+        if (needSave) {
+            try {
+                saveConfig();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
     }
 
     public static final File capeFolder;
@@ -790,45 +797,31 @@ public class ConfigManager {
     }
 
     private static void checkDisabledConfigs() {
-        Thread thread = Thread.currentThread();
-        FutureTask<Void> task = new FutureTask<>(() -> {
-
-            int sleepTime = 5;
+        // 此方法在静态初始化块中调用: 线程里的 lambda 属于 ConfigManager, 必须等类初始化完成才能执行,
+        // 所以这里绝不能等待该线程的结果, 否则会互相等待直到超时
+        Thread thread = new Thread(() -> {
+            int fastRetries = 5;
             while (true) {
                 try(InputStream is = ToolList.getInstance().makeReqToURL("https://xiaoshadiao.club/skydiaoDisabledFeatures.json")) {
                     String result = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-                    Iterator<JsonElement> it = JsonParser.parseString(result).getAsJsonArray().iterator();
-
                     List<String> list = new ArrayList<>();
-                    while (it.hasNext()) {
-                        JsonElement next = it.next();
-                        list.add(next.getAsString());
+                    for (JsonElement element : JsonParser.parseString(result).getAsJsonArray()) {
+                        list.add(element.getAsString());
                     }
-
                     setDisabledFeatures(list);
-                    break;
-                } catch (IOException e) {
-                    log.error("Can't get disabled features");
-                    log.catching(e);
-                    if(sleepTime > 0) {
-                        sleepTime--;
-                        if(sleepTime == 0) {
-                            thread.interrupt();
-                        }
-                        continue;
-                    }
-                    Thread.sleep(60000);
+                    return;
+                } catch (Exception e) { // makeReqToURL 失败时抛出的是 RuntimeException, 不是 IOException
+                    log.error("Can't get disabled features", e);
+                }
+                try {
+                    Thread.sleep(fastRetries-- > 0 ? 5000 : 60000);
+                } catch (InterruptedException e) {
+                    return;
                 }
             }
-            return null;
-        });
-
-        new Thread(task, "Disabled Features Checker").start();
-        try {
-            task.get(10, TimeUnit.SECONDS);
-        } catch (InterruptedException | ExecutionException | TimeoutException e) {
-            log.error("Check disabled features timed out", e);
-        }
+        }, "Disabled Features Checker");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     public static void setDisabledFeatures(List<String> list) {
