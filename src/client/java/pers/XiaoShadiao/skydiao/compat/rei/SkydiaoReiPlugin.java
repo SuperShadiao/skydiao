@@ -1,6 +1,7 @@
 package pers.XiaoShadiao.skydiao.compat.rei;
 
 import dev.architectury.event.EventResult;
+import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.api.client.entry.renderer.EntryRendererRegistry;
 import me.shedaniel.rei.api.client.plugins.REIClientPlugin;
 import me.shedaniel.rei.api.client.registry.category.CategoryRegistry;
@@ -9,6 +10,7 @@ import me.shedaniel.rei.api.client.registry.display.DisplayCategory;
 import me.shedaniel.rei.api.client.registry.display.DisplayRegistry;
 import me.shedaniel.rei.api.client.registry.entry.CollapsibleEntryRegistry;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
+import me.shedaniel.rei.api.client.registry.screen.ExclusionZones;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.entry.EntryStack;
@@ -17,6 +19,7 @@ import me.shedaniel.rei.api.common.util.EntryStacks;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundUpdateRecipesPacket;
 import net.minecraft.resources.Identifier;
@@ -28,6 +31,7 @@ import org.apache.logging.log4j.Logger;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuIds;
 import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
+import pers.XiaoShadiao.skydiao.utils.screen.GardenPlotsWidget;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +50,19 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
     private static boolean tickHookRegistered;
     private static String registeredVersion = "";
     private static String recipeSyncVersion;
+
+    @Override
+    public void registerExclusionZones(ExclusionZones zones) {
+        // 背包界面的花园地皮面板挂在右侧，让 REI 面板避开它。
+        zones.register(InventoryScreen.class, screen -> {
+            GardenPlotsWidget widget = GardenPlotsWidget.active();
+            if (widget == null || !widget.isAttachedTo(screen)) {
+                return List.of();
+            }
+            return List.of(new Rectangle(widget.getX(), widget.getY(),
+                    widget.getWidth(), widget.getHeight()));
+        });
+    }
 
     @Override
     public void registerCategories(CategoryRegistry registry) {

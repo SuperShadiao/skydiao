@@ -99,9 +99,9 @@ public class FairySoulTracker extends AbstractListener implements PlayerProfileS
     private BlockPos tryFindStandablePos(BlockPos pos0) {
         BlockPos.MutableBlockPos pos = pos0.mutable();
 
-        for (int x = -1; x < 1; x++) {
+        for (int x = -3; x < 3; x++) {
             for (int y = -1; y < 1; y++) {
-                for (int z = -1; z < 1; z++) {
+                for (int z = -3; z < 3; z++) {
                     pos.set(pos0);
                     pos.move(x, y, z);
                     if (!BlockHelper.hasCollision(pos) && !BlockHelper.hasCollision(pos.move(0, 1, 0))) {

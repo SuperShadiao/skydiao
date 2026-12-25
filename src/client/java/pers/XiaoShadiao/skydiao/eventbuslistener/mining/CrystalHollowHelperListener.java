@@ -226,7 +226,9 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
         return cancelled.getAsBoolean();
     }
 
+    private final BiPredicate<ClientLevel, BlockPos> oakFenceFinder = (level, bp) -> level.getBlockState(bp).getBlock() == Blocks.OAK_FENCE;
     private final BiPredicate<ClientLevel, BlockPos> barrierFinder = (level, bp) -> level.getBlockState(bp).getBlock() == Blocks.BARRIER;
+    private final BiPredicate<ClientLevel, BlockPos> bedrockFinder = (level, bp) -> level.getBlockState(bp).getBlock() == Blocks.BEDROCK;
     private final BiPredicate<ClientLevel, BlockPos> lavaFinder = (level, bp) -> level.getBlockState(bp).getBlock() == Blocks.LAVA;
     private final BiPredicate<ClientLevel, BlockPos> pinkGlassPaneFinder = (level, bp) -> {
         Block block = level.getBlockState(bp).getBlock();
@@ -248,10 +250,12 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
 
         ClientLevel currentLevel = info.level;
 
+        BlockPos.MutableBlockPos anotherBlockTest = new BlockPos.MutableBlockPos();
+
         for(int x = minX; x <= maxX; x += barrierStep) {
             for(int y = minY; y <= maxY; y += barrierStep) {
                 if(!structureType.isInRange(y)) continue;
-                for(int z = minZ; z <= maxZ; z += barrierStep) {
+                a:for(int z = minZ; z <= maxZ; z += barrierStep) {
                     info.currentScanning.set(x, y, z);
                     if (shouldStop(info, cancelled)) return null;
                     if(!ToolList.getInstance().isChunkLoaded(currentLevel, info.currentScanning)) {
@@ -261,25 +265,69 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
 
                     if(NUCLEUS_BB.isInside(info.currentScanning) || !HOLLOWS_BB.isInside(info.currentScanning)) continue;
                     if(barrierFinder.test(currentLevel, info.currentScanning)) {
+                        if(structureType == StructureType.PURPLE) {
+                            anotherBlockTest.set(info.currentScanning);
+                            for (int i = 0; i < 30; i++) {
+                                anotherBlockTest.move(1, 0, 0);
+                                if(!ToolList.getInstance().isChunkLoaded(currentLevel, anotherBlockTest)) {
+                                    unloadedQueue.enqueue(info.currentScanning.immutable());
+                                    break;
+                                }
+                                if(bedrockFinder.test(currentLevel, anotherBlockTest)) {
+                                    return info.currentScanning.immutable();
+                                }
+                            }
+                            continue;
+                        } else if(structureType == StructureType.BLUE) {
+                            anotherBlockTest.set(info.currentScanning);
+                            for (int i = 0; i < 30; i++) {
+                                anotherBlockTest.move(0, 1, 0);
+                                if(oakFenceFinder.test(currentLevel, anotherBlockTest)) {
+                                    continue a;
+                                }
+                            }
+                        }
                         return info.currentScanning.immutable();
                     }
                 }
             }
         }
         info.waitingForChunks = true;
-        while(!unloadedQueue.isEmpty()) {
+        a: while(!unloadedQueue.isEmpty()) {
             if (shouldStop(info, cancelled)) return null;
             BlockPos pos = unloadedQueue.dequeue();
             info.currentScanning.set(pos);
             if(ToolList.getInstance().isChunkLoaded(currentLevel, info.currentScanning)) {
                 if(NUCLEUS_BB.isInside(info.currentScanning) || !HOLLOWS_BB.isInside(info.currentScanning)) continue;
                 if(barrierFinder.test(currentLevel, info.currentScanning)) {
+                    if(structureType == StructureType.PURPLE) {
+                        anotherBlockTest.set(info.currentScanning);
+                        for (int i = 0; i < 30; i++) {
+                            anotherBlockTest.move(1, 0, 0);
+                            if(!ToolList.getInstance().isChunkLoaded(currentLevel, anotherBlockTest)) {
+                                unloadedQueue.enqueue(info.currentScanning.immutable());
+                                queueWait();
+                                break;
+                            }
+                            if(bedrockFinder.test(currentLevel, anotherBlockTest)) {
+                                return info.currentScanning.immutable();
+                            }
+                        }
+                        continue;
+                    } else if(structureType == StructureType.BLUE) {
+                        anotherBlockTest.set(info.currentScanning);
+                        for (int i = 0; i < 30; i++) {
+                            anotherBlockTest.move(0, 1, 0);
+                            if(oakFenceFinder.test(currentLevel, anotherBlockTest)) {
+                                continue a;
+                            }
+                        }
+                    }
                     return pos.immutable();
                 }
                 if(!ToolList.getInstance().isChunkLoaded(currentLevel, info.currentScanning)) {
                     unloadedQueue.enqueue(info.currentScanning.immutable());
                     queueWait();
-                    continue;
                 }
             } else {
                 unloadedQueue.enqueue(pos);

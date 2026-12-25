@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public abstract class  AbstractListener extends Thread {
+public abstract class AbstractListener extends Thread {
 
     public static final Minecraft mc = ToolList.mc;
     public static List<AbstractListener> listeners = new ArrayList<>();
@@ -133,7 +133,10 @@ public abstract class  AbstractListener extends Thread {
     public static final SlayerBossESPListener slayerBossESPListener = new SlayerBossESPListener();
     public static final BlockOverlayListener blockOverlayListener = new BlockOverlayListener();
     public static final QuickNavListener quickNavListener = new QuickNavListener();
+    public static final EquipmentDisplayListener equipmentDisplayListener = new EquipmentDisplayListener();
     public static final ContainerStoragePreviewListener containerStoragePreviewListener = new ContainerStoragePreviewListener();
+    public static final AuctionBazaarSearchListener auctionBazaarSearchListener = new AuctionBazaarSearchListener();
+    public static final SignNumberInputListener signNumberInputListener = new SignNumberInputListener();
     public static final AccessoryTooltipListener accessoryTooltipListener = new AccessoryTooltipListener();
     public static final EtherwarpPreviewerListener etherwarpPreviewerListener = new EtherwarpPreviewerListener();
     public static final AutoCombineEnchantbookListener autoCombineEnchantbookListener = new AutoCombineEnchantbookListener();
@@ -143,6 +146,7 @@ public abstract class  AbstractListener extends Thread {
     public static final NPCTrackerListener npcTrackerListener = new NPCTrackerListener();
     public static final F7九宫格射箭 f7九宫格射箭 = new F7九宫格射箭();
     public static final XiaoShadiaoIslandCosmetic xiaoShadiaoIslandCosmetic = new XiaoShadiaoIslandCosmetic();
+    public static final XiaoShadiaoIslandWebListener xiaoShadiaoIslandWebListener = new XiaoShadiaoIslandWebListener();
     public static final IslandCosmeticListener islandCosmeticListener = new IslandCosmeticListener();
     public static final DianaHelperListener dianaHelperListener = new DianaHelperListener();
     public static final MythologicalMobESPListener mythologicalMobESPListener = new MythologicalMobESPListener();
@@ -151,6 +155,11 @@ public abstract class  AbstractListener extends Thread {
     public static final WolfSlayerSolverListener wolfSlayerSolverListener = new WolfSlayerSolverListener();
     public static final PreventMoveAfterDeath preventMoveAfterDeath = new PreventMoveAfterDeath();
     public static final FairySoulTracker fairySoulTracker = new FairySoulTracker();
+    public static final AutoFusionListener autoFusionListener = new AutoFusionListener();
+    public static final CrystalHollowJungleTempleClipListener crystalHollowJungleTempleClipListener = new CrystalHollowJungleTempleClipListener();
+    public static final PartyMatchListener partyMatchListener = new PartyMatchListener();
+    public static final AntiWormFishingBomber antiWormFishingBomber = new AntiWormFishingBomber();
+    public static final CustomDamageDisplay customDamageDisplay = new CustomDamageDisplay();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();

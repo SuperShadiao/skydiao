@@ -32,6 +32,8 @@ public class KeyBindsManager {
     public static final KeyMapping toggleAutoUseFireVeilWand = new KeyMapping("key.category.skydiao.toggleAutoUseFireVeilWand", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
     public static final KeyMapping useFireVeilWandItem = new KeyMapping("key.category.skydiao.useFireVeilWandItem", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
 
+    public static final KeyMapping autoFusion = new KeyMapping("key.category.skydiao.autoFusion", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
+
     /** Leap 菜单四个主按钮的快捷按键（左上/右上/左下/右下）。 */
     public static final KeyMapping leapTopLeft = new KeyMapping("key.category.skydiao.leapTopLeft", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);
     public static final KeyMapping leapTopRight = new KeyMapping("key.category.skydiao.leapTopRight", InputConstants.Type.KEYBOARD, 0, skydiaoCategory);

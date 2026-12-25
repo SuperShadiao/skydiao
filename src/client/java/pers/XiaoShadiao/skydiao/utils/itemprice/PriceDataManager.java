@@ -15,12 +15,16 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 价格数据管理：从 skb.xiaoshadiao.club 拉取 Bazaar / Lowest BIN / 1、3 天均价，
@@ -45,6 +49,10 @@ public final class PriceDataManager {
     private static final Duration CONNECT_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(3);
 
+    /** {@code LVL_100_LEGENDARY_WOLF} -> {@code WOLF} */
+    private static final Pattern PET_AUCTION_ID =
+            Pattern.compile("LVL_\\d+_(?:COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|MYTHIC)_(.+)");
+
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .build();
@@ -58,6 +66,8 @@ public final class PriceDataManager {
     private static volatile long bazaarUpdatedAt;
 
     private static volatile Map<String, Double> lowestBins = Map.of();
+    /** 拍卖数据里的宠物 id 是 {@code LVL_100_LEGENDARY_WOLF}，这里提取基础名字 {@code WOLF} */
+    private static volatile Set<String> auctionPetBaseNames = Set.of();
     private static volatile long lowestBinsUpdatedAt;
 
     private static volatile Map<String, Double> average1Day = Map.of();
@@ -185,6 +195,56 @@ public final class PriceDataManager {
         return !bazaar.isEmpty();
     }
 
+    /**
+     * 该 Skyblock item id 是否是 Bazaar 商品（用于 BZ 搜索建议过滤）。
+     */
+    public static boolean isBazaarItem(String apiId) {
+        return apiId != null && !apiId.isEmpty() && bazaar.containsKey(apiId);
+    }
+
+    /**
+     * 该 Skyblock item id 是否在拍卖行有交易数据。
+     *
+     * <p>Bazaar 商品一律视为非拍卖行物品，保证 BZ / AH 两个搜索列表互不重叠。
+     */
+    public static boolean isAuctionItem(String apiId) {
+        if (apiId == null || apiId.isEmpty() || isBazaarItem(apiId)) return false;
+        if (lowestBins.containsKey(apiId)
+                || average1Day.containsKey(apiId)
+                || average3Day.containsKey(apiId)) {
+            return true;
+        }
+        // 宠物在 NEU 里是 WOLF;4，在拍卖数据里是 LVL_100_LEGENDARY_WOLF，按基础名字匹配
+        int semicolon = apiId.indexOf(';');
+        return semicolon > 0 && auctionPetNames().contains(apiId.substring(0, semicolon));
+    }
+
+    /**
+     * 拍卖数据里的宠物基础名字集合。
+     *
+     * <p>按需从当前 Lowest BIN 数据推导：正常启动时由刷新流程填好，
+     * 热替换场景下静态初始化不会重跑，字段可能为 null。
+     */
+    private static Set<String> auctionPetNames() {
+        Set<String> names = auctionPetBaseNames;
+        if (names != null) return names;
+        synchronized (PriceDataManager.class) {
+            names = auctionPetBaseNames;
+            if (names == null) {
+                Set<String> derived = new HashSet<>();
+                for (String id : lowestBins.keySet()) {
+                    Matcher matcher = PET_AUCTION_ID.matcher(id);
+                    if (matcher.matches()) {
+                        derived.add(matcher.group(1));
+                    }
+                }
+                names = Set.copyOf(derived);
+                auctionPetBaseNames = names;
+            }
+        }
+        return names;
+    }
+
     public static boolean isAuctionDataReady() {
         return !lowestBins.isEmpty();
     }
@@ -293,6 +353,16 @@ public final class PriceDataManager {
 
         boolean firstLoad = lowestBins.isEmpty();
         lowestBins = Map.copyOf(parsed);
+
+        Set<String> petBaseNames = new HashSet<>();
+        for (String id : parsed.keySet()) {
+            Matcher matcher = PET_AUCTION_ID.matcher(id);
+            if (matcher.matches()) {
+                petBaseNames.add(matcher.group(1));
+            }
+        }
+        auctionPetBaseNames = Set.copyOf(petBaseNames);
+
         lowestBinsUpdatedAt = longOr(root, "updatedAt", System.currentTimeMillis());
 
         if (firstLoad) {

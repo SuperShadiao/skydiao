@@ -42,6 +42,10 @@ public final class Mp4Video implements AutoCloseable {
 
     private static final int BLACK = 0xFF000000;
     private static final long PLAYBACK_ACTIVE_TIMEOUT_NANOS = 1_000_000_000L;
+    // 画面比墙钟晚超过这个值就丢帧追进度，否则延迟会一直留在画面上
+    private static final long LATE_FRAME_DROP_NANOS = 100_000_000L;
+    // 连续丢帧追了这么久还追不上，说明解码速度就是跟不上，只能接受延迟
+    private static final long CATCH_UP_GIVE_UP_NANOS = 700_000_000L;
     private static final AtomicLong NEXT_ID = new AtomicLong(1L);
 
     private final Identifier textureId;
@@ -137,13 +141,15 @@ public final class Mp4Video implements AutoCloseable {
                         path, loop,
                         this::isPlaybackActive,
                         this::estimatedMediaTimeMicros,
-                        firstFrameReady);
+                        firstFrameReady,
+                        this::frameSwapNanos);
                 updateAudioVolume();
             }
 
             long firstTimestamp = -1L;
             long clockStart = 0L;
             long skipToMicros = -1L;
+            long dropRunStartNanos = 0L;
             boolean paused = false;
 
             while (!closed.get()) {
@@ -229,17 +235,27 @@ public final class Mp4Video implements AutoCloseable {
                     clockStart = System.nanoTime();
                 }
 
+                long now = System.nanoTime();
                 long dueNanos = clockStart + (timestamp - firstTimestamp) * 1000L;
-                long waitNanos = dueNanos - System.nanoTime();
+                long waitNanos = dueNanos - now;
                 if (waitNanos > 0L) {
                     LockSupport.parkNanos(waitNanos);
                     if (closed.get()) {
                         break;
                     }
-                } else if (waitNanos < -250_000_000L) {
-                    // 落后超过 250ms 时重置时钟，避免连续追帧造成突发卡顿
-                    clockStart = System.nanoTime() - (timestamp - firstTimestamp) * 1000L;
+                } else if (waitNanos < -LATE_FRAME_DROP_NANOS) {
+                    // 画面已经落后墙钟：丢弃这一帧让内容追上，否则它会一直比声音晚
+                    if (dropRunStartNanos == 0L) {
+                        dropRunStartNanos = now;
+                    }
+                    if (now - dropRunStartNanos <= CATCH_UP_GIVE_UP_NANOS) {
+                        continue;
+                    }
+                    // 解码速度实在跟不上，重新对齐时钟，接受当前这点延迟
+                    dropRunStartNanos = 0L;
+                    clockStart = now - (timestamp - firstTimestamp) * 1000L;
                 }
+                dropRunStartNanos = 0L;
 
                 synchronized (frameLock) {
                     ByteBuffer swap = front;
@@ -621,6 +637,13 @@ public final class Mp4Video implements AutoCloseable {
         }
         long lastKeepAlive = lastPlaybackKeepAliveNanos;
         return lastKeepAlive != 0L && now - lastKeepAlive <= PLAYBACK_ACTIVE_TIMEOUT_NANOS;
+    }
+
+    /**
+     * 最近一次成功换帧的时间（System.nanoTime），供音频侧判断画面是否已经就位。
+     */
+    public long frameSwapNanos() {
+        return lastFrameSwapNanos;
     }
 
     /**

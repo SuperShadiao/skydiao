@@ -46,6 +46,7 @@ import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 import pers.XiaoShadiao.skydiao.utils.nodegraphexecutor.LocalhostWSServer;
 import pers.XiaoShadiao.skydiao.utils.nodegraphexecutor.NodeGraphManager;
 import pers.XiaoShadiao.skydiao.utils.playerinput.InputSimulator;
+import pers.XiaoShadiao.skydiao.utils.web.WebInputState;
 
 import java.awt.*;
 import java.io.IOException;
@@ -75,6 +76,7 @@ public class SkydiaoCommand extends BaseRootRunnableCommand {
                 getArgConstantInstance("copyitemnbt").executes(this::executeCopyNBT),
                 getArgConstantInstance("getblivelistenercode").executes(this::executeGetCode),
                 getArgConstantInstance("afk").executes(this::executeAFK),
+                getArgConstantInstance("switchwebinput").executes(this::executeSwitchWebInput),
                 getArgConstantInstance("viewblp").executes((_) -> AbstractListener.blacklistRenderer.printBLP()),
                 getArgConstantInstance("ban").then(getArgInstance("type", StringArgumentType.string()).suggests(((commandContext, builder) -> {
                     Arrays.stream(Banned.BanReason.values()).map(v -> v.name().toLowerCase()).forEach(builder::suggest);
@@ -574,6 +576,13 @@ public class SkydiaoCommand extends BaseRootRunnableCommand {
 
     private int executeAFK(CommandContext<FabricClientCommandSource> context) {
         AbstractListener.basicListener.flagAsAFK();
+        return 0;
+    }
+
+    private int executeSwitchWebInput(CommandContext<FabricClientCommandSource> context) {
+        WebInputState.toggle();
+        context.getSource().sendFeedback(Component.literal(
+                "§a[小沙雕] 已进入网页输入模式, 请点击右下角退出该模式。(ESC无法退出)"));
         return 0;
     }
 

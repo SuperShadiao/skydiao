@@ -1,11 +1,10 @@
 package pers.XiaoShadiao.skydiao.irc;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.*;
 import net.minecraft.sounds.SoundEvents;
 import pers.XiaoShadiao.skydiao.SkyDiaoModClient;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
@@ -14,6 +13,7 @@ import pers.XiaoShadiao.skydiao.eventbuslistener.ICustomSkinModelLoader;
 import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatClientManager;
 import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatPacket;
 import pers.XiaoShadiao.skydiao.ircinner.api.v1.IIRCConfig;
+import pers.XiaoShadiao.skydiao.screen.PartyMatchingConfirmScreen;
 import pers.XiaoShadiao.skydiao.screen.partyfinder.PartyListScreen;
 import pers.XiaoShadiao.skydiao.utils.OnlinePlayerList;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
@@ -25,6 +25,7 @@ import pers.XiaoShadiao.skydiao.utils.musicplayer.MusicInfo;
 import pers.XiaoShadiao.skydiao.utils.musicplayer.MusicListManager;
 import pers.XiaoShadiao.skydiao.utils.partyfinder.PartyFinderData;
 import pers.XiaoShadiao.skydiao.utils.partyfinder.PartyFinderManager;
+import pers.XiaoShadiao.skydiao.utils.partymatching.PartyMatchingInfo;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -56,6 +57,11 @@ public class XSDIRCConfig implements IIRCConfig {
 
     @Override
     public Runnable getOnInit() {
+        return () -> {};
+    }
+
+    @Override
+    public Runnable getOnConnected() {
         return () -> {
             ToolList.getInstance().updatePartyInfo();
             for (ICustomSkinModelLoader modelLoaderAdapter : AbstractListener.modelLoaderAdapters) {
@@ -238,6 +244,24 @@ public class XSDIRCConfig implements IIRCConfig {
                         msg.append("§a]可以加入, 当前人数(" + data.players.size() + "/" + data.maxPlayers + "), 使用§e/skydiaofp join " + data.leaderPlayerName + "§a加入队伍!")
                                 .withStyle(Style.EMPTY.withHoverEvent(new HoverEvent.ShowText(Component.literal("队伍备注: " + data.description + "\n\n§e点击快速填充指令"))).withClickEvent(new ClickEvent.SuggestCommand("/skydiaofp join " + data.leaderPlayerName)))
                 );
+                break;
+            case "party_match_session":
+                PartyMatchingInfo info = PartyMatchingInfo.fromJson(JsonParser.parseString(packet.message).getAsJsonObject());
+                if(info.partyMemberNames().contains(packet.sender) || info.partyLeaderName().equalsIgnoreCase(packet.sender)) AbstractListener.partyMatchListener.startPartyMatchConfirmSession(info, confirmResult -> {
+                    if(confirmResult == PartyMatchingConfirmScreen.ConfirmResult.CANCELLED) {
+                        ToolList.printChatMessage(Component.literal("§a[小沙雕] §c有人取消了请求!"));
+                    }
+                });
+                break;
+            case "party_match_confirm":
+                JsonObject jsonObject = JsonParser.parseString(packet.message).getAsJsonObject();
+                boolean accept = jsonObject.get("op").getAsBoolean();
+                String id = jsonObject.get("id").getAsString();
+                AbstractListener.partyMatchListener.onPartyMatchConfirm(UUID.fromString(id), packet.sender, accept);
+                break;
+            case "party_warp_request":
+                JsonArray jsonArray = JsonParser.parseString(packet.message).getAsJsonArray();
+                AbstractListener.partyMatchListener.onPartyWarpRequest(packet.sender, jsonArray.asList().stream().map(JsonElement::getAsString).toList());
                 break;
             default:
                 break;

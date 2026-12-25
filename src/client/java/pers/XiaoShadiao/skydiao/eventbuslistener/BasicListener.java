@@ -395,6 +395,7 @@ public class BasicListener extends AbstractListener {
                 message.contains("disband") ||
                 message.contains("disconnect") ||
                 message.contains("kick") ||
+                message.contains("transfer") ||
                 /*Party Finder > XXX joined the dungeon group! (Mage Level 29)*/
                 message.startsWith("Party Finder >")
         ) {
@@ -473,10 +474,6 @@ public class BasicListener extends AbstractListener {
                 ).bounds(scaledHeight < 270 ? 10 : scaledWidth / 2 - 50, scaledHeight - (scaledHeight < 270 ? 35 : 28), scaledHeight < 270 ? Math.min(100, left - 15) : 100, 20).build());
             }
         } else if(screen instanceof JoinMultiplayerScreen mpscreen) {
-            if(System.currentTimeMillis() - lastCheckSessionTime > 60000) {
-                lastCheckSessionTime = System.currentTimeMillis();
-                MinecraftLogin.checkSessionExpiredAndLogin();
-            }
             if(mc.level == null) currentServerData = null;
             if(Util.getPlatform() == Util.OS.WINDOWS) {
                 List<AbstractWidget> buttons = Screens.getWidgets(mpscreen);
@@ -497,6 +494,10 @@ public class BasicListener extends AbstractListener {
                     (button) -> ToolList.mc.gui.setScreen(new ChatScreen("/l", false))
             ).bounds(scaledHeight < 270 ? 10 : scaledWidth / 2 - 50, scaledHeight - (scaledHeight < 270 ? 35 : 28), scaledHeight < 270 ? Math.min(100, left - 15) : 100, 20).build());
         } else if(screen instanceof DisconnectedScreen disconnectedScreen && currentServerData != null) {
+            if(System.currentTimeMillis() - lastCheckSessionTime > 60000) {
+                lastCheckSessionTime = System.currentTimeMillis();
+                MinecraftLogin.checkSessionExpiredAndLogin();
+            }
             List<AbstractWidget> buttons = Screens.getWidgets(disconnectedScreen);
             buttons.remove(reconnectButton);
             buttons.remove(autoReconnectSwitchButton);
@@ -609,6 +610,7 @@ public class BasicListener extends AbstractListener {
 
         // if(mc.player != null && mc.level != null && mc.gameMode != null) InputSimulator.updateTick();
         if(mc.player != null) {
+            XSDSafeSession.tryPopAllMessage();
             if(mc.player.input.getClass() == KeyboardInput.class) {
                 mc.player.input = new XSDSimulatorInput(mc.options);
             }

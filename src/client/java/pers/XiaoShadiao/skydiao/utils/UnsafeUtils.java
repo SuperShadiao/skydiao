@@ -54,4 +54,13 @@ public class UnsafeUtils {
         }
     }
 
+    public static void throwException(Throwable t) {
+//                Unsafe unsafe = (Unsafe) unsafeObj;
+//                unsafe.throwException(t);
+        try {
+            unsafeClass.getMethod("throwException", Throwable.class).invoke(unsafeObj, t);
+        } catch (Throwable e) {
+            throw new RuntimeException(e);
+        }
+    }
 }

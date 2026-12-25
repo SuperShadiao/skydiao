@@ -74,6 +74,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -457,8 +458,12 @@ public class ToolList {
         return switch (Character.toUpperCase(suffix)) {
             case 'K' -> // 千
                     value * 1_000;
+            case 'W' -> // 万
+                    value * 10_000;
             case 'M' -> // 百万
                     value * 1_000_000;
+            case 'Y' -> // 亿
+                    value * 100_000_000;
             case 'B' -> // 十亿
                     value * 1_000_000_000;
             case 'T' -> // 万亿
@@ -791,6 +796,22 @@ public class ToolList {
         }
 
         return d2.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + sl[sl.length - 1];
+    }
+
+    private final Pattern partyMessagePattern = Pattern.compile("(组队|Party) > (\\[M?VI?P\\+{0,2}\\])? ?([\\w]+) ?\\W?: (.*)");
+
+    public PartyMessage tryMatchPartyMessage(String msg) {
+        Matcher matcher = partyMessagePattern.matcher(msg);
+        if(matcher.matches()) {
+            String player = matcher.group(3);
+            String msg2 = matcher.group(4);
+            if(player != null && msg2 != null) return new PartyMessage(player, msg2);
+        }
+        return null;
+    }
+
+    public record PartyMessage(String senderPlayerName, String msg) {
+
     }
 
     public record TPInfo(PositionMoveRotation from, PositionMoveRotation to) { }

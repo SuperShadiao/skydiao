@@ -89,6 +89,13 @@ public class GardenPlotsWidget extends AbstractWidget {
         return active;
     }
 
+    /**
+     * 面板是否挂在这个背包界面上，供 REI 排除区判断。
+     */
+    public boolean isAttachedTo(Screen screen) {
+        return parent == screen;
+    }
+
     public static void deactivate(GardenPlotsWidget widget) {
         if (active == widget) {
             active = null;

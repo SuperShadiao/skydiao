@@ -19,6 +19,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.VecDelta;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -269,7 +270,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
             ToolList.printChatMessage(Component.literal("§a[小沙雕] §c当前自动钓鱼处于急停状态, 脱离AFK状态后将自动重新启用"));
             return;
         }
-        if (ConfigManager.lotusAtollAutofishKeep.getValue() && isInLotusAtoll()) {
+        if (ConfigManager.lotusAtollAutofishKeepJump.getValue() && isInLotusAtoll()) {
             lotusAtollJumpKeeper.interrupt();
         }
         if (!ConfigManager.autoFish.getValue() || InputSimulator.isInventoryOpen() || "kuudra".equals(StatusManager.get().getMode())) return;
@@ -303,6 +304,60 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         }
         logger.info("收杆...");
         InputSimulator.singleRightClick();
+
+        if(ConfigManager.autoFishAutoFlay.getValue()) {
+
+            int flaySlot = -1;
+            for (int i = 0; i < 9; i++) {
+                ItemStack item = mc.player.getInventory().getItem(i);
+                if(isFlay(item)) {
+                    flaySlot = i;
+                    break;
+                }
+            }
+
+            if(flaySlot != -1) {
+                int useCount = (int) Math.floor(Mth.clampedLerp(
+                        ToolList.getInstance().random.nextDouble(),
+                        ConfigManager.autoFishAutoFlayMinUse.getValue(),
+                        ConfigManager.autoFishAutoFlayMaxUse.getValue() + 0.9999)
+                );
+
+                while(true) {
+                    try {
+                        Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
+                        break;
+                    } catch (InterruptedException e) {}
+                }
+                int originalSlot = InputSimulator.getCurrentItemSlotIndex();
+                InputSimulator.switchItem(flaySlot);
+                while(true) {
+                    try {
+                        Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
+                        break;
+                    } catch (InterruptedException e) {}
+                }
+                while(true) {
+                    if(useCount > 0) {
+                        useCount--;
+                        InputSimulator.singleRightClick();
+                        if(useCount > 0) {
+                            try {
+                                Thread.sleep(620 + ToolList.getInstance().random.nextInt(100));
+                            } catch (InterruptedException e) {
+                            }
+                        }
+                    } else {
+                        try {
+                            Thread.sleep(150 + ToolList.getInstance().random.nextInt(60));
+                        } catch (InterruptedException e) {
+                        }
+                        InputSimulator.switchItem(originalSlot);
+                        break;
+                    }
+                }
+            }
+        }
 
         while(true) {
             try {
@@ -425,11 +480,15 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
 
         ItemStack itemStack = mc.player.getMainHandItem();
         if(!(itemStack.getItem() == Items.FISHING_ROD)) return false;
-        String id = ToolList.getInstance().tryGetSkyblockItemId(itemStack);
-        if("SOUL_WHIP".equals(id) || "FLAMING_FLAY".equals(id)) return false;
+        if(isFlay(itemStack)) return false;
         if(itemStack.getHoverName().getString().contains("Carnival")) return false;
 
         return true;
+    }
+
+    public boolean isFlay(ItemStack itemStack) {
+        String id = ToolList.getInstance().tryGetSkyblockItemId(itemStack);
+        return Set.of("SOUL_WHIP", "FLAMING_FLAY").contains(id);
     }
 
     @Override

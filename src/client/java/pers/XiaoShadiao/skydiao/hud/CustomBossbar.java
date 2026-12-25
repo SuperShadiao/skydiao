@@ -732,6 +732,12 @@ public class CustomBossbar extends XSDHUD {
     private int lastRecordStage2 = 1;
     private float stageAnimation = 1;
 
+    // 转阶段闪光：0 为未触发，42 为刚触发，按 partialTick(3x) 递减，整体约 0.7 秒
+    private float stageFlashTimer = 0;
+    // 刚熄灭的那个阶段点的下标（0 起），闪光就炸在它上面
+    private int stageFlashDotIndex = 0;
+    private static final float STAGE_FLASH_TICKS = 42f;
+
     private int lastRecordWeakness = 0;
     private double bossbarBobbing = 0;
 
@@ -788,6 +794,7 @@ public class CustomBossbar extends XSDHUD {
         if(currentDamagedScale < currentHealthScale) currentDamagedScale = currentHealthScale;
 
         if(stageAnimation > 0) stageAnimation = Math.max(0, stageAnimation - partialTick);
+        if(stageFlashTimer > 0) stageFlashTimer = Math.max(0, stageFlashTimer - partialTick / 2);
         if(lastRecordStage != bossBar.getStage()) {
             lastRecordStage = bossBar.getStage();
             bossBar.onStageEnter(bossBar.getStage());
@@ -818,8 +825,8 @@ public class CustomBossbar extends XSDHUD {
 
         icon:{
             int iconRadius = 12;
-            RenderUtils.drawCircle(context, x - 3 - iconRadius, -16, 0, 360, iconRadius + 1, ICON_ROUNDED.getRGB());
-            RenderUtils.drawCircle(context, x - 3 - iconRadius, -16, 0, 360, iconRadius, ICON_BACKGROUND.getRGB());
+            RenderUtils.drawCircleFloat(context, x - 3 - iconRadius, -16, 0, 360, iconRadius + 1, ICON_ROUNDED.getRGB() | 0xFF000000);
+            RenderUtils.drawCircleFloat(context, x - 3 - iconRadius, -16, 0, 360, iconRadius, ICON_BACKGROUND.getRGB() | 0xFF000000);
             if(bossBar.getHeadIcon() != null) {
                 RenderUtils.drawCircleWithTexture(context, bossBar.getHeadIcon(), x - 3 - iconRadius, -16, iconRadius - 1);
             }
@@ -842,10 +849,10 @@ public class CustomBossbar extends XSDHUD {
                 double healthFlagScale = Math.min(1, bossBar.getHealthFlagScale());
                 if(healthFlagScale > 0) {
                     context.fill((int) (x + length * healthFlagScale - 1), -11, (int) (x + length * healthFlagScale), -5, new Color(0xFF, 0xFF, 0xFF, 255).getRGB());
-                    RenderUtils.drawTriangle(context,
-                            (int) (x + length * healthFlagScale) - 0.5f, -4,
-                            (int) (x + length * healthFlagScale) - 0.5f - 3, 2,
-                            (int) (x + length * healthFlagScale) - 0.5f + 3, 2,
+                    RenderUtils.drawTriangleFloat(context,
+                            (float) (x + length * healthFlagScale) - 0.5f, -4,
+                            (float) (x + length * healthFlagScale) - 0.5f - 3, 2,
+                            (float) (x + length * healthFlagScale) - 0.5f + 3, 2,
                             1, 1, 1, 1
                             );
                 }
@@ -875,14 +882,21 @@ public class CustomBossbar extends XSDHUD {
                 int stage = bossBar.getStage();
                 if(bossBar.getHealth() <= 0) stage++;
                 if(lastRecordStage2 != stage) {
-                    if(stage > lastRecordStage2) stageAnimation = 20;
+                    if(stage > lastRecordStage2) {
+                        stageAnimation = 20;
+
+                        // 闪光炸在刚熄灭的那个阶段点上：i + 旧阶段 <= maxStage < i + 新阶段
+                        stageFlashDotIndex = Mth.clamp(bossBar.getMaxStage() - lastRecordStage2, 0, bossBar.getMaxStage() - 1);
+                        stageFlashTimer = STAGE_FLASH_TICKS;
+                    }
                     lastRecordStage2 = stage;
                 }
                 float x1 = x + offset;
                 float y1 = -17 - mc.font.lineHeight / 2f + (hasWeakness ? 0 : 4);
-                RenderUtils.drawCircle(context, x1, y1, 0, 360, 2, (i + stage > bossBar.getMaxStage() ? STAGE_PASSED : STAGE).getRGB());
+                RenderUtils.drawCircleFloat(context, x1, y1, 0, 360, 2, (i + stage > bossBar.getMaxStage() ? STAGE_PASSED : STAGE).getRGB());
+                RenderUtils.drawRoundedCircleFloat(context, x1, y1, 0, 360, 2, 0.1f, 0.2f, (i + stage > bossBar.getMaxStage() ? STAGE_PASSED : STAGE).getRGB());
                 if(i + stage == bossBar.getMaxStage() + 1) {
-                    RenderUtils.drawRoundedCircle(context, x1, y1, 0, 360, 21 - stageAnimation, 4, new Color(1, 1, 1, stageAnimation / 20f).getRGB());
+                    // RenderUtils.drawRoundedCircle(context, x1, y1, 0, 360, 21 - stageAnimation, 4, new Color(1, 1, 1, stageAnimation / 20f).getRGB());
                 }
                 offset += 8;
             }
@@ -933,21 +947,90 @@ public class CustomBossbar extends XSDHUD {
                 };
                 if(bossBar.isPowerUp()) {
                     powerupAnimation -= 6 * partialTick;
-                    RenderUtils.drawCircle(context, x1, y1, 0, 360, radius, bossBar.getPwoerUpColor().getRGB());
+                    RenderUtils.drawCircleFloat(context, x1, y1, 0, 360, radius, bossBar.getPwoerUpColor().getRGB());
                     context.blitSprite(RenderPipelines.GUI_TEXTURED, bossBar.getPowerUpPotionIcon(), (int) (x1 - potionWidth / 2), (int) (y1 - potionHeight / 2), (int) potionWidth + 2, (int) potionHeight + 2);
-                    RenderUtils.drawRoundedCircleFadeToNoAlpha(context, x1, y1, (int) powerupAnimation, (int) (150 + powerupAnimation), radius - 2, 2, Color.white.getRGB(), true);
+                    RenderUtils.drawRoundedCircleFadeToNoAlphaFloat(context, x1, y1, powerupAnimation, (240 + powerupAnimation), radius - 2, 2, 1, 1, 1, 1, true);
                 } else {
-                    RenderUtils.drawCircle(context, x1, y1, 0, 360, radius, NO_POWERUP.getRGB());
+                    RenderUtils.drawCircleFloat(context, x1, y1, 0, 360, radius, NO_POWERUP.getRGB());
                     context.blitSprite(RenderPipelines.GUI_TEXTURED, bossBar.getPowerUpPotionIcon(), (int) (x1 - potionWidth / 2), (int) (y1 - potionHeight / 2), (int) potionWidth + 2, (int) potionHeight + 2);
                     if(bossBar.getPowerUpStyle() == PowerUpStyle.CHARGING) {
-                        RenderUtils.drawRoundedCircle(context, x1, y1, 0, 360, radius - 2, 2, POWERUP_CHARGE_ROUNDED_BACKGROUND.getRGB());
-                        RenderUtils.drawRoundedCircle(context, x1, y1, -90, -91 + 361 * bossBar.getPowerUp() / bossBar.getMaxPowerUp(), radius - 2, 2, bossBar.getPwoerUpColor().getRGB());
+                        RenderUtils.drawRoundedCircleFloat(context, x1, y1, 0, 360, radius - 2, 2, POWERUP_CHARGE_ROUNDED_BACKGROUND.getRGB());
+                        RenderUtils.drawRoundedCircleFloat(context, x1, y1, -90, -91 + 361f * bossBar.getPowerUp() / bossBar.getMaxPowerUp(), radius - 2, 2, bossBar.getPwoerUpColor().getRGB());
                     }
                 }
                 textDraw.run();
             }
         }
+
+        drawStageFlash(context, x, length, -17F - mc.font.lineHeight / 2F + (hasWeakness ? 0 : 4), -8F);
         pose.popMatrix();
+    }
+
+    /**
+     * 转阶段闪光：小闪 → 收干净 → 大闪。
+     * 全部由现有 GUI 绘制能力叠加而成：SDF 圆提供柔边、BlurredRoundedSurface 的高斯辉光提供光晕、
+     * 三角星芒拼出十字，没有新增渲染管线，也没有依赖加色混合。
+     */
+    private void drawStageFlash(GuiGraphicsExtractor context, int x, int length, float anchorY, float barY) {
+        if(stageFlashTimer <= 0) return;
+        float progress = 1F - stageFlashTimer / STAGE_FLASH_TICKS;
+        // 与阶段点共用同一套坐标：起始偏移 3，每点步进 8
+        float anchorX = x + 3F + 8F * stageFlashDotIndex;
+
+        float small = flashEnvelope(progress, 0F, 0.26F, 2F);
+        float big = flashEnvelope(progress, 0.34F, 1F, 1.6F);
+
+        if(small > 0.01F) {
+            float a = small;
+            // 核心实心点 + 短星芒；星芒自带小范围辉光，不再单独画大光斑
+            RenderUtils.drawCircleFloat(context, anchorX, anchorY, 0, 360, 1.1F + 1.3F * a, flashWhite(a));
+            starBurst(context, anchorX, anchorY, 7F * a, 7F * a, 6F * a, 6F * a, 2.1F * a + 0.4F, 1.5F * a + 0.3F, 1.2F * a, a);
+        }
+
+        if(big > 0.01F) {
+            float a = big;
+            // 下臂够长，正好接到血条那条光丝上，视觉上不会和血条脱开
+            float down = 11F + 3F * a;
+            float up = 16F * a;
+            float side = 56F * a;
+
+            // 紧贴星芒的柔和底光：σ 小，只做一圈很短的过渡，避免糊成一团
+            RenderUtils.drawRoundedCircleFloat(context, anchorX, anchorY, 0, 360, 0F, 3F * a + 1F, 7F * a + 2F, flashWhite(a * 0.4F));
+
+            starBurst(context, anchorX, anchorY, up, down, side, side, 3.4F * a + 0.5F, 2.6F * a + 0.4F, 2.5F * a, a * 0.95F);
+
+            // 中心过曝：叠一层纯白实心圆
+            RenderUtils.drawCircleFloat(context, anchorX, anchorY, 0, 360, 1.5F + 2.2F * a, flashWhite(a));
+
+            // 横贯整条血条的镜头光丝
+            context.fill(x, (int) (barY + 0.5F), x + length, (int) (barY + 1.5F), flashWhite(a * 0.55F));
+        }
+    }
+
+    /**
+     * 四芒星：上下左右各一个三角形，底边压在中心，自带辉光。
+     * halfVertical 控制上下臂在中心处的半宽，halfHorizontal 控制左右臂的半宽；
+     * 半宽相对臂长越小星芒越尖，1:3 左右接近崩铁那种十字星。
+     */
+    private void starBurst(GuiGraphicsExtractor context, float x, float y,
+                           float up, float down, float left, float right,
+                           float halfVertical, float halfHorizontal, float glowRadius, float alpha) {
+        RenderUtils.drawTriangleFloat(context, x, y - up, x + halfVertical, y, x - halfVertical, y, glowRadius, 1, 1, 1, alpha);
+        RenderUtils.drawTriangleFloat(context, x, y + down, x + halfVertical, y, x - halfVertical, y, glowRadius, 1, 1, 1, alpha);
+        RenderUtils.drawTriangleFloat(context, x - left, y, x, y - halfHorizontal, x, y + halfHorizontal, glowRadius, 1, 1, 1, alpha);
+        RenderUtils.drawTriangleFloat(context, x + right, y, x, y - halfHorizontal, x, y + halfHorizontal, glowRadius, 1, 1, 1, alpha);
+    }
+
+    // 快起慢收、两端归零的包络：progress 落在 [from, to] 之外时返回 0
+    private static float flashEnvelope(float progress, float from, float to, float decayPow) {
+        if(progress <= from || progress >= to) return 0F;
+        float u = (progress - from) / (to - from);
+        double value = (1.0 - Math.exp(-u / 0.05)) * Math.pow(1.0 - u, decayPow);
+        return (float) Math.min(1.0, value / 0.70);
+    }
+
+    private static int flashWhite(float alpha) {
+        return new Color(255, 255, 255, Math.clamp((int) (alpha * 255F), 0, 255)).getRGB();
     }
 
 }

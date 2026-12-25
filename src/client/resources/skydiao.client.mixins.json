@@ -9,6 +9,7 @@
     "DynamicSpotPlayerTabOverlay",
     "MixinAbstractContainerScreenHook",
     "MixinAbstractContainerScreenPosGetter",
+    "MixinAbstractSignEditScreenAccessor",
     "MixinBossbarEventGetter",
     "MixinBossBarRemoveAnimation",
     "MixinChatScreen",
@@ -58,7 +59,6 @@
     "MixinKeyMappingFix",
     "MixinLevelRenderer",
     "MixinLevelRendererAccessor",
-    "MixinMinecraftServicesSessionService",
     "MixinMultiPlayerGameMode",
     "MixinOption",
     "MixinPacketListener",
@@ -71,7 +71,6 @@
     "MixinStartConnectServer",
     "MixinSwingSpeedModify",
     "MixinTabClientLogo",
-    "MixinUserDataSecurer",
     "MixinVulkanCommandEncoder",
     "MixinVulkanTransientMemoryAccessor",
     "adapter.chatpatches.MixinChatPatcherTranslateButton",
@@ -96,6 +95,15 @@
     "adapter.spmloader.MixinHelmetRemover",
     "blivemode.MixinEntity",
     "blivemode.MixinEntityPlayer",
-    "iris.MixinRemoveBlindAndDarkness"
+    "iris.MixinRemoveBlindAndDarkness",
+    "token.MixinMinecraftClient",
+    "token.MixinMinecraftServicesSessionService",
+    "token.MixinRealmsClient",
+    "token.MixinRealmsRequest",
+    "token.MixinRealmsRequestAccessor",
+    "token.MixinRealmsPostAccessor",
+    "token.MixinRealmsPutAccessor",
+    "token.MixinUserDataSecurer",
+    "token.override.MixinXSDSafeSession"
   ]
 }

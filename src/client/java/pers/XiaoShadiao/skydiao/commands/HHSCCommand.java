@@ -39,11 +39,13 @@ import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatPacket;
 import pers.XiaoShadiao.skydiao.screen.FastCommandMenuScreen;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.WindowsUtils;
+import pers.XiaoShadiao.skydiao.utils.partymatching.PartyMatchingInfo;
 import pers.XiaoShadiao.skydiao.utils.playerinput.AimHelper;
 import pers.XiaoShadiao.skydiao.utils.playerinput.InputSimulator;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 
 public class HHSCCommand extends SkydiaoCommand {
 
@@ -188,6 +190,9 @@ public class HHSCCommand extends SkydiaoCommand {
                 return 0;
             }));
             devcommand.then(getArgConstantInstance("reconnectIRC").executes(context -> owo(XSDIRCConfig.IRC::closeClient)));
+            devcommand.then(getArgConstantInstance("testpartymatch").executes(context -> owo(() -> AbstractListener.partyMatchListener.startPartyMatchConfirmSession(new PartyMatchingInfo(UUID.randomUUID(), "测试队伍", mc.getUser().getName(), List.of(mc.getUser().getName(), "HyperShadiao"), List.of(), List.of(), 7000), result -> {
+                context.getSource().sendFeedback(Component.literal(result.toString()));
+            }))));
         } else {
             devcommand.executes((context) -> owo(() -> context.getSource().sendFeedback(Component.literal("§a[小沙雕] §c当前不是Dev环境..."))));
         }

@@ -47,9 +47,7 @@ public final class BlurredRoundedSurface {
     private static final float BLUR_SIGMA = 2F;
     private static final float GLOW_EXTENT = 8F;
     private static final int DOWNSAMPLE = 4;
-    private static final int UNIFORM_FLOATS = 148;
-    /** 哨兵元素与预模糊纹理是每面板一份，这里给出每帧可支持的面板上限。 */
-    private static final int MAX_PANELS = 32;
+    private static final int UNIFORM_FLOATS = 160;
     /** 默认玻璃底色：0x98000000（中性黑，不透明度 152/255），保持原有观感。 */
     private static final float DEFAULT_R = 0F;
     private static final float DEFAULT_G = 0F;
@@ -61,6 +59,8 @@ public final class BlurredRoundedSurface {
     private static final float DEFAULT_GLOW_B = 0.74F;
     private static final float DEFAULT_GLOW_A = 1F;
     private static final float DEFAULT_GLOW_RADIUS = 1.8F;
+    /** 整圆的扫过角（度）。 */
+    private static final float FULL_SWEEP = 360F;
     /** 每个 GUI 状态每帧待处理的面板；顺序即哨兵管线槽位顺序。 */
     private static final Map<GuiRenderState, List<Panel>> PENDING = new WeakHashMap<>();
     private static final RenderPipeline BLUR = RenderPipelines.registerOptional(pipeline("blurred_rounded_blur", false));
@@ -81,7 +81,6 @@ public final class BlurredRoundedSurface {
     private static int sampleWidth;
     private static int sampleHeight;
     private static boolean failed;
-    private static boolean warnedTooManyPanels;
 
     private BlurredRoundedSurface() { }
 
@@ -97,7 +96,8 @@ public final class BlurredRoundedSurface {
     public static void draw(GuiGraphicsExtractor graphics, float x, float y, float w, float h, float radius,
                             float r, float g, float b, float a) {
         drawInternal(graphics, x, y, w, h, true, true, radius, r, g, b, a,
-                DEFAULT_GLOW_R, DEFAULT_GLOW_G, DEFAULT_GLOW_B, DEFAULT_GLOW_A, DEFAULT_GLOW_RADIUS, false);
+                DEFAULT_GLOW_R, DEFAULT_GLOW_G, DEFAULT_GLOW_B, DEFAULT_GLOW_A, DEFAULT_GLOW_RADIUS, false,
+                0F, 0F, FULL_SWEEP, null, null, 0);
     }
 
     /**
@@ -109,7 +109,7 @@ public final class BlurredRoundedSurface {
                                           boolean useLiquidGlassblur, boolean overwriteBeforeColors, float radius,
                                           float glowRadius, float r, float g, float b, float a,
                                           float glowR, float glowG, float glowB, float glowA) {
-        drawInternal(graphics, x, y, w, h, useLiquidGlassblur, overwriteBeforeColors, radius, r, g, b, a, glowR, glowG, glowB, glowA, glowRadius, true);
+        drawInternal(graphics, x, y, w, h, useLiquidGlassblur, overwriteBeforeColors, radius, r, g, b, a, glowR, glowG, glowB, glowA, glowRadius, true, 0F, 0F, FULL_SWEEP, null, null, 0);
     }
 
     /** 自定义辉光：未指定辉光颜色时辉光跟随内部颜色，强度取默认 1。 */
@@ -119,44 +119,166 @@ public final class BlurredRoundedSurface {
         drawWithCustomGlow(graphics, x, y, w, h, useLiquidGlassblur, overwriteBeforeColors, radius, glowRadius, r, g, b, a, r, g, b, a);
     }
 
+    /**
+     * 以 {@code (x, y)} 为圆心绘制半径 {@code radius}、夹角 {@code [startDeg, endDeg]}（度，0 指向右方、正角顺时针）
+     * 的实心圆。坐标、半径与角度全部按浮点参与 GPU 计算，不存在原版 {@code fill} 的整数量化锯齿。
+     * {@code a} 为整体不透明度（含辉光），{@code a = 0} 时完全不可见。
+     */
+    public static void drawCircle(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg, float radius) {
+        drawCircle(graphics, x, y, startDeg, endDeg, radius, DEFAULT_R, DEFAULT_G, DEFAULT_B, DEFAULT_A);
+    }
+
+    /** 同上，{@code r/g/b/a}（0~1）为圆体颜色与不透明度，不发光。 */
+    public static void drawCircle(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg, float radius,
+                                  float r, float g, float b, float a) {
+        drawCircleInternal(graphics, x, y, startDeg, endDeg, radius, 0F, 0F, 0, r, g, b, a);
+    }
+
+    /**
+     * 以 {@code (x, y)} 为圆心绘制外半径 {@code radius}、环宽 {@code thickness}（向内收缩）的圆环，
+     * 角度语义与 {@link #drawCircle} 相同，默认不发光。
+     */
+    public static void drawRoundedCircle(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg,
+                                         float radius, float thickness) {
+        drawRoundedCircle(graphics, x, y, startDeg, endDeg, radius, thickness, DEFAULT_R, DEFAULT_G, DEFAULT_B, DEFAULT_A);
+    }
+
+    /** 同上，{@code r/g/b/a}（0~1）为圆环颜色与不透明度，不发光。 */
+    public static void drawRoundedCircle(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg,
+                                         float radius, float thickness, float r, float g, float b, float a) {
+        drawCircleInternal(graphics, x, y, startDeg, endDeg, radius, Math.clamp(thickness, 0F, radius), 0F, 0, r, g, b, a);
+    }
+
+    /**
+     * 带发光的圆环：{@code glowRadius} 为辉光扩散距离（与坐标同单位），辉光颜色取自圆环体色、
+     * 强度取体色 alpha；{@code glowRadius <= 0} 表示不发光。
+     */
+    public static void drawRoundedCircle(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg,
+                                         float radius, float thickness, float glowRadius,
+                                         float r, float g, float b, float a) {
+        drawCircleInternal(graphics, x, y, startDeg, endDeg, radius, Math.clamp(thickness, 0F, radius),
+                Math.max(glowRadius, 0F), 0, r, g, b, a);
+    }
+
+    /**
+     * 沿角度渐隐的圆环：{@code fadeOutward = true} 时 alpha 从起点最实逐渐淡到终点全透明，
+     * false 时反过来；其余参数与 {@link #drawRoundedCircle} 相同（{{@code radius} 为外半径，不发光）。
+     */
+    public static void drawRoundedCircleFadeToNoAlpha(GuiGraphicsExtractor graphics, float x, float y,
+                                                      float startDeg, float endDeg, float radius, float thickness,
+                                                      boolean fadeOutward, float r, float g, float b, float a) {
+        drawCircleInternal(graphics, x, y, startDeg, endDeg, radius, Math.clamp(thickness, 0F, radius), 0F,
+                fadeOutward ? 1 : 2, r, g, b, a);
+    }
+
+    /**
+     * 圆/圆环/线段共用：不走液态玻璃采样、不覆盖已有颜色，体色直接取传入的 rgba；
+     * {@code glowRadius > 0} 时辉光跟随体色与 alpha，为 0 时完全不发光。
+     * {@code fadeMode}：0 不渐隐，1 沿角度淡出，2 沿角度淡入。
+     */
+    private static void drawCircleInternal(GuiGraphicsExtractor graphics, float x, float y, float startDeg, float endDeg,
+                                           float radius, float thickness, float glowRadius, int fadeMode,
+                                           float r, float g, float b, float a) {
+        float sweep = endDeg - startDeg;
+        if (radius <= 0 || sweep <= 0) return;
+        drawInternal(graphics, x - radius, y - radius, radius * 2, radius * 2, false, false, radius,
+                r, g, b, a, r, g, b, a, glowRadius, true,
+                thickness, startDeg, Math.min(sweep, FULL_SWEEP), null, null, fadeMode);
+    }
+
+    /**
+     * 在 {@code (x1, y1)} 与 {@code (x2, y2)} 之间绘制一条圆头线段：坐标与粗度均为浮点，
+     * 线段 SDF 在着色器里计算，端点半径取 {@code thickness / 2}，因此斜线同样有抗锯齿，不发光。
+     */
+    public static void drawLine(GuiGraphicsExtractor graphics, float x1, float y1, float x2, float y2, float thickness,
+                                float r, float g, float b, float a) {
+        float half = Math.max(thickness, 0F) * 0.5F;
+        if (half <= 0F) return;
+        drawInternal(graphics, Math.min(x1, x2) - half, Math.min(y1, y2) - half,
+                Math.abs(x2 - x1) + half * 2, Math.abs(y2 - y1) + half * 2, false, false, half,
+                r, g, b, a, r, g, b, a, 0F, true,
+                0F, 0F, FULL_SWEEP, new Segment(x1, y1, x2, y2), null, 0);
+    }
+
+    /**
+     * 以三个顶点绘制实心三角形：坐标与颜色全部按浮点参与 GPU 计算，着色器用三角形 SDF 求覆盖度，
+     * 三条边都有抗锯齿（退化三角形直接跳过）。默认不发光。
+     */
+    public static void drawTriangle(GuiGraphicsExtractor graphics, float x1, float y1, float x2, float y2, float x3, float y3,
+                                    float r, float g, float b, float a) {
+        drawTriangle(graphics, x1, y1, x2, y2, x3, y3, 0F, r, g, b, a);
+    }
+
+    /**
+     * 带发光的三角形：{@code glowRadius} 为辉光扩散距离（与坐标同单位），辉光颜色取自体色、
+     * 强度取体色 alpha；{@code glowRadius <= 0} 表示不发光。
+     */
+    public static void drawTriangle(GuiGraphicsExtractor graphics, float x1, float y1, float x2, float y2, float x3, float y3,
+                                    float glowRadius, float r, float g, float b, float a) {
+        float area = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
+        if (Math.abs(area) < 1.0E-4F) return;
+        float minX = Math.min(x1, Math.min(x2, x3));
+        float minY = Math.min(y1, Math.min(y2, y3));
+        float w = Math.max(x1, Math.max(x2, x3)) - minX;
+        float h = Math.max(y1, Math.max(y2, y3)) - minY;
+        if (w <= 0 || h <= 0) return;
+        drawInternal(graphics, minX, minY, w, h, false, false, 0F,
+                r, g, b, a, r, g, b, a, Math.max(glowRadius, 0F), true,
+                0F, 0F, FULL_SWEEP, null, new Triangle(x1, y1, x2, y2, x3, y3), 0);
+    }
+
     private static void drawInternal(GuiGraphicsExtractor graphics, float x, float y, float w, float h,
                                      boolean useLiquidGlassblur, boolean overwriteBeforeColors, float radius,
                                      float r, float g, float b, float a,
                                      float glowR, float glowG, float glowB, float glowA,
-                                     float glowRadius, boolean customGlow) {
+                                     float glowRadius, boolean customGlow,
+                                     float thickness, float startDeg, float sweepDeg, Segment segment, Triangle triangle,
+                                     int fadeMode) {
         if (w <= 0 || h <= 0) return;
         if (failed) {
-            fallback(graphics, x, y, w, h, radius, r, g, b, a);
+            // 回退路径只支持圆角矩形/圆环，线段与三角形直接跳过。
+            if (segment == null && triangle == null) fallback(graphics, x, y, w, h, radius, thickness, r, g, b, a);
             return;
         }
         var pose = graphics.pose();
         Vector2f start = pose.transformPosition(x, y, new Vector2f());
         Vector2f end = pose.transformPosition(x + w, y + h, new Vector2f());
+        Segment screenSegment = null;
+        if (segment != null) {
+            Vector2f lineStart = pose.transformPosition(segment.ax(), segment.ay(), new Vector2f());
+            Vector2f lineEnd = pose.transformPosition(segment.bx(), segment.by(), new Vector2f());
+            screenSegment = new Segment(lineStart.x, lineStart.y, lineEnd.x, lineEnd.y);
+        }
+        Triangle screenTriangle = null;
+        if (triangle != null) {
+            Vector2f v1 = pose.transformPosition(triangle.x1(), triangle.y1(), new Vector2f());
+            Vector2f v2 = pose.transformPosition(triangle.x2(), triangle.y2(), new Vector2f());
+            Vector2f v3 = pose.transformPosition(triangle.x3(), triangle.y3(), new Vector2f());
+            screenTriangle = new Triangle(v1.x, v1.y, v2.x, v2.y, v3.x, v3.y);
+        }
         float sx = Math.abs(pose.m00());
         float sy = Math.abs(pose.m11());
+        float poseScale = Math.min(sx, sy);
         Panel panel = new Panel(Math.min(start.x, end.x), Math.min(start.y, end.y),
                 Math.abs(end.x - start.x), Math.abs(end.y - start.y),
-                Math.max(0, Math.min(radius, Math.min(w, h) / 2)) * Math.min(sx, sy),
+                Math.max(0, Math.min(radius, Math.min(w, h) / 2)) * poseScale,
                 graphics.guiWidth(), graphics.guiHeight(), r, g, b, a,
-                useLiquidGlassblur, overwriteBeforeColors, glowR, glowG, glowB, glowA, glowRadius, customGlow);
+                useLiquidGlassblur, overwriteBeforeColors, glowR, glowG, glowB, glowA, glowRadius, customGlow,
+                thickness * poseScale, startDeg, sweepDeg, screenSegment, screenTriangle, fadeMode);
         if (!Float.isFinite(panel.x + panel.y + panel.width + panel.height + panel.radius)) return;
         synchronized (PENDING) {
             // There is one surface per GUI state. Re-extraction while minimized replaces it.
+            // 面板数量不设上限：每个槽位的哨兵管线与 uniform 缓冲都按需惰性创建。
             List<Panel> panels = PENDING.computeIfAbsent(graphics.guiRenderState, _ -> new ArrayList<>());
-            if (panels.size() >= MAX_PANELS) {
-                if (!warnedTooManyPanels) {
-                    warnedTooManyPanels = true;
-                    LoggerFactory.getLogger("skydiao").warn(
-                            "BlurredRoundedSurface: more than {} panels in one frame; extra panels are skipped", MAX_PANELS);
-                }
-                return;
-            }
             int slot = panels.size();
             ScreenRectangle clip = graphics.scissorStack.peek();
-            int left = (int) Math.floor(panel.x - GLOW_EXTENT);
-            int top = (int) Math.floor(panel.y - GLOW_EXTENT);
-            int right = (int) Math.ceil(panel.x + panel.width + GLOW_EXTENT);
-            int bottom = (int) Math.ceil(panel.y + panel.height + GLOW_EXTENT);
+            // 辉光会扩散到形状包围盒之外：scissor 必须按实际辉光半径（约 3σ）外扩，
+            // 否则辉光会被裁成硬边矩形，小尺寸形状（星芒三角等）尤其明显。
+            float glowExtent = Math.max(GLOW_EXTENT, glowRadius * 3F);
+            int left = (int) Math.floor(panel.x - glowExtent);
+            int top = (int) Math.floor(panel.y - glowExtent);
+            int right = (int) Math.ceil(panel.x + panel.width + glowExtent);
+            int bottom = (int) Math.ceil(panel.y + panel.height + glowExtent);
             ScreenRectangle region = new ScreenRectangle(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
             ScreenRectangle scissor = clip == null ? region : clip.intersection(region);
             if (scissor == null) return;
@@ -212,7 +334,8 @@ public final class BlurredRoundedSurface {
                 Panel panel = new Panel(original.x, original.y, original.width, original.height, original.radius,
                         guiWidth, guiHeight, original.r, original.g, original.b, original.a,
                         original.useLiquidGlassblur, original.overwriteBeforeColors, original.glowR, original.glowG, original.glowB, original.glowA,
-                        original.glowRadius, original.customGlow);
+                        original.glowRadius, original.customGlow, original.thickness, original.startDeg, original.sweepDeg,
+                        original.segment, original.triangle, original.fadeMode);
                 float sx = width / panel.guiWidth;
                 float sy = height / panel.guiHeight;
                 float[] glass = new float[UNIFORM_FLOATS];
@@ -224,6 +347,8 @@ public final class BlurredRoundedSurface {
                 glass[10] = panel.width * sx;
                 glass[11] = panel.height * sy;
                 glass[12] = panel.radius * Math.min(sx, sy);
+                // data[3].y：环宽（物理像素），0 表示实心形状（圆角矩形恒为 0）。
+                glass[13] = panel.thickness * Math.min(sx, sy);
                 glass[14] = Math.min(sx, sy);
                 // data[5]：0~1 的玻璃底色与不透明度，供着色器给模糊区域着色。
                 glass[20] = panel.r;
@@ -242,6 +367,29 @@ public final class BlurredRoundedSurface {
                 glass[30] = panel.useLiquidGlassblur && panel.a < 1F ? 1F : 0F;
                 // data[7].w：1 表示覆盖此前已绘制的颜色（玻璃体不透明），0 表示与之混合。
                 glass[31] = panel.overwriteBeforeColors ? 1F : 0F;
+                // data[8]：x=圆弧起始角，y=扫过角（弧度）；扫过整周时着色器跳过角度裁剪。
+                glass[32] = (float) Math.toRadians(panel.startDeg);
+                glass[33] = (float) Math.toRadians(panel.sweepDeg);
+                // data[8].z=1 表示线段模式；data[9] 为线段两端点（物理像素）。
+                glass[34] = panel.segment != null ? 1F : 0F;
+                if (panel.segment != null) {
+                    glass[36] = panel.segment.ax() * sx;
+                    glass[37] = panel.segment.ay() * sy;
+                    glass[38] = panel.segment.bx() * sx;
+                    glass[39] = panel.segment.by() * sy;
+                }
+                // data[8].w=1 表示三角形模式；data[10].xy/.zw 与 data[11].xy 为三个顶点（物理像素）。
+                glass[35] = panel.triangle != null ? 1F : 0F;
+                if (panel.triangle != null) {
+                    glass[40] = panel.triangle.x1() * sx;
+                    glass[41] = panel.triangle.y1() * sy;
+                    glass[42] = panel.triangle.x2() * sx;
+                    glass[43] = panel.triangle.y2() * sy;
+                    glass[44] = panel.triangle.x3() * sx;
+                    glass[45] = panel.triangle.y3() * sy;
+                }
+                // data[11].z：角度渐隐模式，0 不渐隐、1 沿角度淡出、2 沿角度淡入。
+                glass[46] = panel.fadeMode;
                 writeUniform(encoder, glassUniform(i), glass);
             }
         } catch (RuntimeException failure) {
@@ -399,15 +547,30 @@ public final class BlurredRoundedSurface {
     }
 
     private static void fallback(GuiGraphicsExtractor graphics, float x, float y, float w, float h, float r,
-                                 float cr, float cg, float cb, float ca) {
+                                 float thickness, float cr, float cg, float cb, float ca) {
         r = Math.clamp(r, 0, Math.min(w, h) / 2);
         int color = (Math.round(ca * 255F) << 24) | (Math.round(cr * 255F) << 16)
                 | (Math.round(cg * 255F) << 8) | Math.round(cb * 255F);
+        // 回退路径不具备角度裁剪能力；圆环则按行拆成左右两段填充。
+        float inner = Math.clamp(r - thickness, 0, r);
+        boolean ring = inner > 0;
+        float centerX = x + w / 2;
         for (int row = 0; row < Math.ceil(h); row++) {
-            float dy = Math.max(0, Math.abs(row + .5F - h / 2) - (h / 2 - r));
+            float offsetY = row + .5F - h / 2;
+            float dy = Math.max(0, Math.abs(offsetY) - (h / 2 - r));
             float inset = r - (float) Math.sqrt(Math.max(0, r * r - dy * dy));
-            graphics.fill((int) Math.ceil(x + inset), (int) (y + row),
-                    (int) Math.floor(x + w - inset), (int) (y + row + 1), color);
+            int left = (int) Math.ceil(x + inset);
+            int right = (int) Math.floor(x + w - inset);
+            if (!ring) {
+                graphics.fill(left, (int) (y + row), right, (int) (y + row + 1), color);
+                continue;
+            }
+            float hollow = Math.abs(offsetY) < inner
+                    ? (float) Math.sqrt(inner * inner - offsetY * offsetY) : 0;
+            int innerLeft = (int) Math.floor(centerX - hollow);
+            int innerRight = (int) Math.ceil(centerX + hollow);
+            if (left < innerLeft) graphics.fill(left, (int) (y + row), innerLeft, (int) (y + row + 1), color);
+            if (innerRight < right) graphics.fill(innerRight, (int) (y + row), right, (int) (y + row + 1), color);
         }
     }
 
@@ -432,12 +595,21 @@ public final class BlurredRoundedSurface {
         failed = false;
     }
 
+    /** 一块待合成面板；{@code segment} 非空时按线段（两端点 + 半宽半径）绘制而不是圆角矩形。 */
     private record Panel(float x, float y, float width, float height, float radius,
                          float guiWidth, float guiHeight,
                          float r, float g, float b, float a,
                          boolean useLiquidGlassblur, boolean overwriteBeforeColors,
                          float glowR, float glowG, float glowB, float glowA,
-                         float glowRadius, boolean customGlow) { }
+                         float glowRadius, boolean customGlow,
+                         float thickness, float startDeg, float sweepDeg,
+                         Segment segment, Triangle triangle, int fadeMode) { }
+
+    /** 线段的两个端点（与面板坐标同为当前 GUI pose 下的浮点坐标）。 */
+    private record Segment(float ax, float ay, float bx, float by) { }
+
+    /** 三角形的三个顶点（与面板坐标同为当前 GUI pose 下的浮点坐标）。 */
+    private record Triangle(float x1, float y1, float x2, float y2, float x3, float y3) { }
 
     /**
      * 只用于占位的 GUI 元素：三个顶点坐标直接作为 NDC 组成覆盖整个屏幕的三角形（着色器只依赖

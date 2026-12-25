@@ -40,6 +40,14 @@ public class OpenAlAudioDevice implements AudioDevice {
     private CaveReverb reverb;
     private boolean soundEffectEnabled;
 
+    // 队列深度可调: 视频/网页音频对延迟敏感, 用更浅的队列降低声音延后
+    private int queueSize = QUEUE_SIZE;
+    // 已入队但还没播完的音频总时长(微秒), 用于估算真实播放位置
+    private long[] queuedMicrosRing = new long[QUEUE_SIZE];
+    private int queuedHead;
+    private int queuedCount;
+    private volatile long queuedMicros;
+
     public OpenAlAudioDevice() {
     }
 
@@ -48,9 +56,18 @@ public class OpenAlAudioDevice implements AudioDevice {
      * 该构造函数下基础增益为 0 dB, volume 作为线性音量(0~1)使用。
      */
     public OpenAlAudioDevice(int sampleRate, int channels) {
+        this(sampleRate, channels, QUEUE_SIZE);
+    }
+
+    /**
+     * @param queueSize OpenAL 缓冲队列深度, 越小声音延迟越低, 但更容易因线程调度不足而断音
+     */
+    public OpenAlAudioDevice(int sampleRate, int channels, int queueSize) {
         this.explicitSampleRate = sampleRate;
         this.explicitChannels = channels;
         this.gainDb = 0.0F;
+        this.queueSize = Math.max(2, Math.min(QUEUE_SIZE, queueSize));
+        this.queuedMicrosRing = new long[this.queueSize];
     }
 
     /**
@@ -106,6 +123,7 @@ public class OpenAlAudioDevice implements AudioDevice {
 
         AL10.alBufferData(buffer, format, pcm, sampleRate);
         AL10.alSourceQueueBuffers(source, buffer);
+        pushQueuedMicros((long) len * 1_000_000L / ((long) sampleRate * channels));
         if (AL10.alGetSourcei(source, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING) {
             AL10.alSourcePlay(source);
         }
@@ -232,7 +250,7 @@ public class OpenAlAudioDevice implements AudioDevice {
             soundEffectEnabled = Boolean.TRUE.equals(ConfigManager.enablemusicplayersoundeffect.getValue());
 
             source = AL10.alGenSources();
-            buffers = new int[QUEUE_SIZE];
+            buffers = new int[queueSize];
             AL10.alGenBuffers(buffers);
             if (source == 0 || AL10.alGetError() != AL10.AL_NO_ERROR) {
                 throw new JavaLayerException("Cannot create AudioDevice: OpenAL 资源创建失败");
@@ -253,9 +271,9 @@ public class OpenAlAudioDevice implements AudioDevice {
      * 返回 0 表示等待超时或线程被打断, 调用方应丢弃当前帧。
      */
     private int acquireBuffer() {
-        if (AL10.alGetSourcei(source, AL10.AL_BUFFERS_QUEUED) < QUEUE_SIZE) {
+        if (AL10.alGetSourcei(source, AL10.AL_BUFFERS_QUEUED) < queueSize) {
             int buffer = buffers[bufferCursor];
-            bufferCursor = (bufferCursor + 1) % QUEUE_SIZE;
+            bufferCursor = (bufferCursor + 1) % queueSize;
             return buffer;
         }
         // 队列吃满时等播放端消费。正常情况下一个 buffer 播完就会返回(约一帧时长),
@@ -263,6 +281,7 @@ public class OpenAlAudioDevice implements AudioDevice {
         long deadline = System.currentTimeMillis() + WAIT_TIMEOUT_MS;
         while (System.currentTimeMillis() < deadline) {
             if (AL10.alGetSourcei(source, AL10.AL_BUFFERS_PROCESSED) > 0) {
+                popQueuedMicros();
                 return AL10.alSourceUnqueueBuffers(source);
             }
             try {
@@ -275,6 +294,43 @@ public class OpenAlAudioDevice implements AudioDevice {
         return 0;
     }
 
+    /**
+     * 已入队但还没播放完的音频时长(微秒)。解码进度减去它就是当前真正听到的位置，
+     * 用于音画同步校正。
+     */
+    public long queuedMicros() {
+        return queuedMicros;
+    }
+
+    private synchronized void pushQueuedMicros(long micros) {
+        if (queuedCount >= queuedMicrosRing.length) {
+            return;
+        }
+        queuedMicrosRing[(queuedHead + queuedCount) % queuedMicrosRing.length] = micros;
+        queuedCount++;
+        queuedMicros += micros;
+    }
+
+    private synchronized void popQueuedMicros() {
+        if (queuedCount <= 0) {
+            return;
+        }
+        queuedMicros -= queuedMicrosRing[queuedHead];
+        queuedMicrosRing[queuedHead] = 0L;
+        queuedHead = (queuedHead + 1) % queuedMicrosRing.length;
+        queuedCount--;
+        if (queuedMicros < 0L) {
+            queuedMicros = 0L;
+        }
+    }
+
+    private synchronized void resetQueuedMicros() {
+        java.util.Arrays.fill(queuedMicrosRing, 0L);
+        queuedHead = 0;
+        queuedCount = 0;
+        queuedMicros = 0L;
+    }
+
     private void stopAndClear() {
         if (source == -1) {
             return;
@@ -285,6 +341,7 @@ public class OpenAlAudioDevice implements AudioDevice {
                 break;
             }
         }
+        resetQueuedMicros();
     }
 
     private static float dbToLinear(float db) {

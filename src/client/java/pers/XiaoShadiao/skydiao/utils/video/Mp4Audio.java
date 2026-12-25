@@ -21,22 +21,28 @@ import java.util.function.LongSupplier;
  */
 public final class Mp4Audio implements AutoCloseable {
 
-    private static final int MAX_BYTES = 16384;
+    private static final int MAX_BYTES = 8192;
+    private static final int DEVICE_QUEUE_SIZE = 4;
     private static final long INACTIVE_POLL_NANOS = 50_000_000L;
     private static final long LOOP_POLL_NANOS = 20_000_000L;
-    // 音频解码进度落后视频超过 50ms 时，认为设备卡顿导致延后，强制追帧
-    // （正常情况下解码端会领先 OpenAL 播放端约一个队列深度，所以这个阈值不会误触发）
-    private static final long RESYNC_LAG_THRESHOLD_MICROS = 50_000L;
-    private static final long RESYNC_CHECK_INTERVAL_NANOS = 250_000_000L;
+    // 解码进度减去 OpenAL 里还没播完的时长，才是真正听到的位置；
+    // 它与视频时间偏差超过 120ms 就强制重新对齐，宁可丢一小段声音也不让音画漂移
+    private static final long RESYNC_LAG_THRESHOLD_MICROS = 120_000L;
+    private static final long RESYNC_CHECK_INTERVAL_NANOS = 200_000_000L;
+    // 循环/seek 后最多等多久让视频先出第一帧，避免声音比画面早
+    private static final long AWAIT_FRAME_SWAP_NANOS = 300_000_000L;
 
     private final Path path;
     private final boolean loop;
     private final BooleanSupplier activeSupplier;
     private final LongSupplier timestampSupplier;
+    private final LongSupplier frameSwapNanosSupplier;
     private final CountDownLatch videoFrameReady;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicLong pendingSeekMicros = new AtomicLong(-1L);
     private final CountDownLatch ready = new CountDownLatch(1);
+
+    private volatile long seekRequestNanos;
 
     private volatile boolean failed;
     private volatile boolean started;
@@ -55,19 +61,30 @@ public final class Mp4Audio implements AutoCloseable {
     private volatile boolean finished;
 
     public Mp4Audio(Path path, boolean loop) {
-        this(path, loop, null, null, null);
+        this(path, loop, null, null, null, null);
     }
 
     public Mp4Audio(Path path, boolean loop, BooleanSupplier activeSupplier,
                     LongSupplier timestampSupplier, CountDownLatch videoFrameReady) {
+        this(path, loop, activeSupplier, timestampSupplier, videoFrameReady, null);
+    }
+
+    /**
+     * @param frameSwapNanosSupplier 视频最近一次换帧的时间(nanoTime)，用于让音频等画面先就位
+     */
+    public Mp4Audio(Path path, boolean loop, BooleanSupplier activeSupplier,
+                    LongSupplier timestampSupplier, CountDownLatch videoFrameReady,
+                    LongSupplier frameSwapNanosSupplier) {
         this.path = path;
         this.loop = loop;
         this.activeSupplier = activeSupplier;
         this.timestampSupplier = timestampSupplier;
+        this.frameSwapNanosSupplier = frameSwapNanosSupplier;
         this.videoFrameReady = videoFrameReady;
         thread = new Thread(this::run, "skydiao-mp4-audio");
         thread.setDaemon(true);
-        thread.setPriority(Thread.MIN_PRIORITY + 1);
+        // 音频线程被其它线程挤占会直接导致断音和音画漂移，用普通优先级
+        thread.setPriority(Thread.NORM_PRIORITY);
         thread.start();
     }
 
@@ -90,7 +107,7 @@ public final class Mp4Audio implements AutoCloseable {
             bytesPerSecond = (long) sampleRate * channels * 2;
             durationMicros = Math.max(0L, decoder.durationMicros());
 
-            output = new OpenAlAudioDevice(sampleRate, channels);
+            output = new OpenAlAudioDevice(sampleRate, channels, DEVICE_QUEUE_SIZE);
             output.setVolume(appliedVolume);
             output.open();
             device = output;
@@ -117,6 +134,10 @@ public final class Mp4Audio implements AutoCloseable {
 
                 long seekTarget = pendingSeekMicros.getAndSet(-1L);
                 if (seekTarget >= 0L) {
+                    if (seekTarget == 0L) {
+                        // 循环回来时先等视频换到新一轮的第一帧，避免声音比画面早出
+                        awaitFrameSwap();
+                    }
                     long videoTime = timestampSupplier == null ? 0L : Math.max(0L, timestampSupplier.getAsLong());
                     // 循环后的 seek(0)：如果音频已经停了很久，直接跟到视频当前时间
                     if (seekTarget == 0L && videoTime > 0L) {
@@ -235,8 +256,32 @@ public final class Mp4Audio implements AutoCloseable {
     }
 
     /**
-     * 设备卡顿会让 OpenAL 实际播放落后于视频。这里每 250ms 检查一次音频解码进度，
-     * 落后超过 50ms 就清空队列并强制 seek 到视频当前时间，宁可丢一小段声音也把音画拉回同步。
+     * 循环时视频要等 seek 到新位置并解出第一帧，这段时间里如果音频先开始播放，
+     * 声音就会比画面早一截。这里最多等 AWAIT_FRAME_SWAP_NANOS，等视频换过帧再继续。
+     */
+    private void awaitFrameSwap() {
+        LongSupplier supplier = frameSwapNanosSupplier;
+        if (supplier == null) {
+            return;
+        }
+        long requestNanos = seekRequestNanos;
+        long deadline = System.nanoTime() + AWAIT_FRAME_SWAP_NANOS;
+        while (!closed.get()) {
+            if (supplier.getAsLong() > requestNanos) {
+                return;
+            }
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0L) {
+                return;
+            }
+            LockSupport.parkNanos(Math.min(remaining, 2_000_000L));
+        }
+    }
+
+    /**
+     * 设备卡顿或丢帧会让 OpenAL 实际播出的声音慢慢偏离视频。这里每 200ms 用
+     * “解码进度 - OpenAL 队列中还没播完的时长”估算真实播放位置，和视频偏差超过
+     * 120ms（无论声音落后还是超前）就清空队列重新 seek 到视频当前时间。
      */
     private void maybeResync(NativeAudioDecoder decoder, ByteBuffer buffer, OpenAlAudioDevice output) {
         if (timestampSupplier == null || !started || closed.get()) {
@@ -259,12 +304,13 @@ public final class Mp4Audio implements AutoCloseable {
             return;
         }
 
-        long lag = videoTime - audioDecodedEndMicros;
-        if (lag <= RESYNC_LAG_THRESHOLD_MICROS) {
+        long playedMicros = audioDecodedEndMicros - output.queuedMicros();
+        long drift = videoTime - playedMicros;
+        if (drift <= RESYNC_LAG_THRESHOLD_MICROS && drift >= -RESYNC_LAG_THRESHOLD_MICROS) {
             return;
         }
 
-        // 音频明显落后：丢弃积压的音频，直接追到视频当前时间
+        // 声音已经和画面对不上：丢弃积压的音频，重新对齐到视频当前时间
         output.pauseAndClear();
         if (!decoder.seek(videoTime)) {
             return;
@@ -301,6 +347,8 @@ public final class Mp4Audio implements AutoCloseable {
      * 由 Mp4Video 在循环时调用，把音频重新对齐到指定媒体时间。
      */
     public void requestSeek(long micros) {
+        // 先记下请求时间，再发布 seek，保证音频线程能看到“等这一帧之后”的语义
+        seekRequestNanos = System.nanoTime();
         pendingSeekMicros.set(Math.max(0L, micros));
     }
 

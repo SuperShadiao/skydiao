@@ -1,6 +1,7 @@
 package pers.XiaoShadiao.skydiao.utils;
 
 import net.hypixel.modapi.packet.impl.clientbound.ClientboundPartyInfoPacket;
+import org.jetbrains.annotations.Nullable;
 import pers.XiaoShadiao.skydiao.utils.partyfinder.PartyFinderManager;
 
 import java.util.HashMap;
@@ -14,6 +15,10 @@ public class PartyManager {
     public record Member(String name, ClientboundPartyInfoPacket.PartyMember hypInstance) {}
 
     private volatile static Map<UUID, Member> members = new HashMap<>();
+
+    public static @Nullable Member getPartyLeader() {
+        return members.values().stream().filter(member -> member.hypInstance().getRole() == ClientboundPartyInfoPacket.PartyRole.LEADER).findFirst().orElse(null);
+    }
 
     public static List<Member> getPartyMembers() {
         return List.copyOf(members.values());

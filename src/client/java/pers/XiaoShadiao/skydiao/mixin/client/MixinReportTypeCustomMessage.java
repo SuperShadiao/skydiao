@@ -1,7 +1,6 @@
 package pers.XiaoShadiao.skydiao.mixin.client;
 
 import net.minecraft.ReportType;
-import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Unique;
@@ -51,7 +50,7 @@ public class MixinReportTypeCustomMessage {
     public String getErrorComment() {
         String msg;
         try {
-            msg = msgs.get((int) (Util.getNanos() % msgs.size()));
+            msg = msgs.get((int) (System.currentTimeMillis() % msgs.size()));
         } catch (Throwable var2) {
             msg = "?!弓虽虽弓!?  何意味";
         }

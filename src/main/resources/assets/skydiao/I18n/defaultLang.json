@@ -1677,6 +1677,10 @@
       "configname": "§e快捷导航选项卡",
       "description": "§e在打开背包/菜单时，在界面上方和下方显示类似创造模式的快捷跳转选项卡"
     },
+    "equipmentdisplay": {
+      "configname": "§e背包显示装备",
+      "description": "§e在背包界面的盔甲栏左侧显示 4 件装备（项链/斗篷/腰带/手套），点击槽位可打开装备界面"
+    },
     "openquicknavconfig": {
       "configname": "§e配置快捷导航",
       "description": "§e点击编辑快捷导航按钮、图标、指令与双击设置"
@@ -1692,6 +1696,14 @@
     "betterstorage": {
       "configname": "§e更好的存储界面",
       "description": "§e用卡片式概览替换 Hypixel 的末影箱/背包容器页面，并缓存打开过的页面内容"
+    },
+    "auctionbazaarsearch": {
+      "configname": "§eBZ/AH 搜索界面",
+      "description": "§e打开 Bazaar/拍卖行的搜索告示牌时替换成自定义搜索界面，支持 NEU 物品建议与悬浮预览"
+    },
+    "signnumberinput": {
+      "configname": "§e告示牌数字输入",
+      "description": "§e银行存款/取款、Bazaar 数量与单价等输入牌支持 1k/1m/1b/1w(万)/1y(亿) 和算式，关闭界面时自动换算成数字"
     },
     "statusbarsshowhealthmax": {
       "configname": "§e血量最大值显示",
@@ -1853,6 +1865,54 @@
       "configname": "§e防止死亡后向后移动",
       "description": "§e在你死亡后阻止你进行按下S键后移动5秒, 防止出现一些\"奇妙\"的情况 (比如末地岛打slayer不小心死了突然退后传送到蜘蛛岛)"
     },
+    "crystalhollowjungletempleclipwaypoint": {
+      "configname": "§e水晶矿洞丛林穿墙点位标记",
+      "description": "§e水晶矿洞丛林穿墙点位标记"
+    },
+    "dungeonusereadyscreen": {
+      "configname": "§e地牢拉起准备页面",
+      "description": "§e准备开始地牢时, 直接向所有组队成员拉起准备页面, 这样组队成员只需点击准备按钮或在聊天栏发送r即可加入地牢"
+    },
+    "kuudrausereadyscreen": {
+      "configname": "§eKuudra拉起准备页面",
+      "description": "§e准备开始Kuudra时, 直接向所有组队成员拉起准备页面, 这样组队成员只需点击准备按钮或在聊天栏发送r即可加入Kudra"
+    },
+    "partywarpusereadyscreen": {
+      "configname": "§e组队传送拉起准备页面",
+      "description": "§e当有人想要你进行/p warp组队传送时, 当有人在组队频道发送\"warp\"后, 向所有不处于你服务器的组队成员拉起准备页面, 这样组队成员只需点击准备按钮或在聊天栏发送r即可自动执行/p warp传送组队队友"
+    },
+    "autofishautoflay": {
+      "configname": "§e自动钓鱼自动使用Flay",
+      "description": "§e自动钓鱼收杆后自动使用Flay道具击杀海怪, 仅当物品栏包含Flay才会使用, 否则会跳过使用Flay, 因此你可以选择是否在物品栏放置Flay来\"快速切换开关\""
+    },
+    "autofishautoflayminuse": {
+      "configname": "§e自动钓鱼自动使用Flay最小次数",
+      "description": "§e自动钓鱼自动使用Flay最小次数, 用于控制随机使用Flay的次数"
+    },
+    "autofishautoflaymaxuse": {
+      "configname": "§e自动钓鱼自动使用Flay最大次数",
+      "description": "§e自动钓鱼自动使用Flay最大次数, 用于控制随机使用Flay的次数"
+    },
+    "antiwormfishingbomber": {
+      "configname": "§e水晶矿洞钓虫点反爆破",
+      "description": "§e开启后, 若周围方块突然消失, 或周围出现不该有的TNT, 则会将周围32格的玩家列出到聊天栏上提示你"
+    },
+    "customdamageeffect": {
+      "configname": "§e自定义伤害显示",
+      "description": "§e开启后将不再使用Hypixel的盔甲架数值显示, 转而使用Mod内置风格的伤害值显示"
+    },
+    "customdamageeffectcompact": {
+      "configname": "§e自定义伤害合并显示",
+      "description": "§e开启后, 多段伤害将会合并累积为一个数字, 防止数值数量过多造成占屏和卡顿 (不同类型的伤害不会合并)"
+    },
+    "customdamageeffectcompactall": {
+      "configname": "§e自定义伤害合并所有显示",
+      "description": "§e开启后, 所有伤害类型 (暴击与非暴击, 火焰附加, 雷击伤害, 中毒伤害等附加伤害) 都会被合并到一起"
+    },
+    "customdamageeffectcount": {
+      "configname": "§e自定义伤害数量上限",
+      "description": "§e限制伤害显示数量上限, 当超过上限时, 旧的伤害数值显示将被移除, 防止数量过多造成占屏和卡顿"
+    },
 
     "about1": "§e小沙雕的QQ: 3381949033",
     "about2": "§e小沙雕の狗窝: https://xiaoshadiao.club/qqg",
@@ -1892,6 +1952,7 @@
         "toggleAutoUseFireVeilWand": "切换自动使用Fire Veil Wand",
         "useFireVeilWandItem": "快速使用Fire Veil Wand物品",
         "fastWarp": "快速传送",
+        "autoFusion": "自动融合Shard",
         "leapTopLeft": "地牢快速Leap - 左上",
         "leapTopRight": "地牢快速Leap - 右上",
         "leapBottomLeft": "地牢快速Leap - 左下",

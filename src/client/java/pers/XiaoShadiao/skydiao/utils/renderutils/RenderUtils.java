@@ -121,6 +121,41 @@ public class RenderUtils {
         }
     }
 
+    // 转发到 BlurredRoundedSurface：浮点坐标/半径/角度的实心圆，走 GPU 圆的 SDF 抗锯齿，
+    // 不会出现原版 fill 取整导致的锯齿（角度为度，0 指向右方、正角顺时针）
+    public static void drawCircleFloat(GuiGraphicsExtractor context, float x, float y, float start, float end, float r, int rgb) {
+        BlurredRoundedSurface.drawCircle(context, x, y, start, end, r,
+                ((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F, ((rgb >>> 24) & 0xFF) / 255F);
+    }
+
+    // 转发到 BlurredRoundedSurface：浮点粗度/坐标的圆环；r 为内半径、thick 向外扩展，与原 drawRoundedCircle 语义一致
+    public static void drawRoundedCircleFloat(GuiGraphicsExtractor context, float x, float y, float start, float end, float r, float thick, int rgb) {
+        BlurredRoundedSurface.drawRoundedCircle(context, x, y, start, end, r + thick, thick,
+                ((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F, ((rgb >>> 24) & 0xFF) / 255F);
+    }
+
+    // 转发到 BlurredRoundedSurface：带发光的圆环，glowRadius 为辉光扩散距离（与坐标同单位，单位是 GUI 像素），
+    // 辉光颜色跟随圆环颜色、强度跟随其 alpha；glowRadius <= 0 表示不发光
+    public static void drawRoundedCircleFloat(GuiGraphicsExtractor context, float x, float y, float start, float end, float r, float thick,
+                                              float glowRadius, int rgb) {
+        BlurredRoundedSurface.drawRoundedCircle(context, x, y, start, end, r + thick, thick, glowRadius,
+                ((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F, ((rgb >>> 24) & 0xFF) / 255F);
+    }
+
+    // 转发到 BlurredRoundedSurface：2D GUI 下两点连线，坐标/粗度均为浮点，端点为圆头（半径 thickness/2）
+    public static void render2DLine(GuiGraphicsExtractor context, float x1, float y1, float x2, float y2, float thickness,
+                                    float r, float g, float b, float a) {
+        BlurredRoundedSurface.drawLine(context, x1, y1, x2, y2, thickness, r, g, b, a);
+    }
+
+    // 转发到 BlurredRoundedSurface：沿角度渐隐的圆环；参数顺序与原 drawRoundedCircleFadeToNoAlpha 一致，
+    // 只是粗度与颜色改为浮点：r 为内半径、thick 向外扩展，fadeOutward=true 时从起点 alpha 最实逐渐淡到终点全透明
+    public static void drawRoundedCircleFadeToNoAlphaFloat(GuiGraphicsExtractor context, float x, float y, float start, float end,
+                                                           float r, float thick, float cr, float cg, float cb, float ca,
+                                                           boolean fadeOutward) {
+        BlurredRoundedSurface.drawRoundedCircleFadeToNoAlpha(context, x, y, start, end, r + thick, thick, fadeOutward, cr, cg, cb, ca);
+    }
+
     // 绘制渐变透明圆形
     public static void drawRoundedCircleFadeToNoAlpha(GuiGraphicsExtractor context, float x, float y, int start, int end, float r, int thick, int rgb, boolean fadeOutward) {
         Matrix3x2fStack pose = context.pose();
@@ -176,6 +211,19 @@ public class RenderUtils {
         context.guiRenderState.addGuiElement(new TriangleRenderState(
                 RenderPipelines.GUI, TextureSetup.noTexture(), new Matrix3x2f(context.pose()),
                 x1, y1, x2, y2, x3, y3, argb, context.scissorStack.peek()));
+    }
+
+    // 转发到 BlurredRoundedSurface：三角形走 GPU 三角形 SDF，坐标/颜色全浮点，三条边都有抗锯齿
+    public static void drawTriangleFloat(GuiGraphicsExtractor context, float x1, float y1, float x2, float y2, float x3, float y3,
+                                         float r, float g, float b, float a) {
+        BlurredRoundedSurface.drawTriangle(context, x1, y1, x2, y2, x3, y3, r, g, b, a);
+    }
+
+    // 转发到 BlurredRoundedSurface：带发光的三角形，glowRadius 为辉光扩散距离（与坐标同单位），
+    // 辉光颜色跟随体色、强度跟随其 alpha；glowRadius <= 0 表示不发光
+    public static void drawTriangleFloat(GuiGraphicsExtractor context, float x1, float y1, float x2, float y2, float x3, float y3,
+                                         float glowRadius, float r, float g, float b, float a) {
+        BlurredRoundedSurface.drawTriangle(context, x1, y1, x2, y2, x3, y3, glowRadius, r, g, b, a);
     }
 
     public static void renderSlot(GuiGraphicsExtractor guiGraphics, AbstractContainerScreen<?> abstractContainerScreen, Slot slot, int rgb) {

@@ -1,4 +1,4 @@
-package pers.XiaoShadiao.skydiao.mixin.client;
+package pers.XiaoShadiao.skydiao.mixin.client.token;
 
 import com.google.common.base.Stopwatch;
 import com.google.common.base.Ticker;
@@ -36,6 +36,7 @@ import net.minecraft.util.profiling.jfr.JvmProfiler;
 import org.apache.commons.lang3.StringEscapeUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.XSDSafeSession;
@@ -57,7 +58,7 @@ public class MixinUserDataSecurer {
 
     // 尝试覆写所有方法来保证Main入口未被修改。
 
-    @Overwrite
+    @Overwrite @Final
     public static void main(final String[] args) {
         try {
             SharedConstants.tryDetectVersion();
@@ -287,12 +288,12 @@ public class MixinUserDataSecurer {
         System.exit(0);
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static void logEarlyException(final Throwable throwable) {
         throwable.printStackTrace();
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static GameConfig.QuickPlayVariant getQuickPlayVariant(
             final OptionSet optionSet,
             final OptionSpec<String> quickPlaySingleplayerOption,
@@ -318,23 +319,23 @@ public class MixinUserDataSecurer {
         }
     }
 
-    @Overwrite
+    @Overwrite @Final
     @org.jspecify.annotations.Nullable
     private static String unescapeJavaArgument(@org.jspecify.annotations.Nullable final String arg) {
         return arg == null ? null : StringEscapeUtils.unescapeJava(arg);
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static Optional<String> emptyStringToEmptyOptional(final String xuid) {
         return xuid.isEmpty() ? Optional.empty() : Optional.of(xuid);
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static OptionalInt ofNullable(@org.jspecify.annotations.Nullable final Integer value) {
         return value != null ? OptionalInt.of(value) : OptionalInt.empty();
     }
 
-    @Overwrite
+    @Overwrite @Final
     @org.jspecify.annotations.Nullable
     private static <T> T parseArgument(final OptionSet optionSet, final OptionSpec<T> optionSpec) {
         try {
@@ -351,17 +352,17 @@ public class MixinUserDataSecurer {
         }
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static boolean stringHasValue(@Nullable final String string) {
         return string != null && !string.isEmpty();
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static boolean hasValidUuid(final OptionSpec<String> uuidOption, final OptionSet optionSet, final Logger logger) {
         return optionSet.has(uuidOption) && isUuidValid(uuidOption, optionSet, logger);
     }
 
-    @Overwrite
+    @Overwrite @Final
     private static boolean isUuidValid(final OptionSpec<String> uuidOption, final OptionSet optionSet, final Logger logger) {
         try {
             UndashedUuid.fromStringLenient(uuidOption.value(optionSet));

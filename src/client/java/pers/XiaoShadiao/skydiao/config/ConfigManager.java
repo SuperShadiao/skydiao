@@ -165,7 +165,7 @@ public class ConfigManager {
     public static final BooleanConfigOption dungeonAutoCloseChest = new BooleanConfigOption("dungeonautoclosechest", false);
     public static final BooleanConfigOption dungeonPuzzleHelper = new BooleanConfigOption("dungeonpuzzlehelper", true);
     public static final BooleanConfigOption lotusAtollHelper = new BooleanConfigOption("lotusatollhelper", true);
-    public static final BooleanConfigOption lotusAtollAutofishKeep = new BooleanConfigOption("lotusatollautofishkeepjump", true);
+    public static final BooleanConfigOption lotusAtollAutofishKeepJump = new BooleanConfigOption("lotusatollautofishkeepjump", false);
     public static final TimeDelayOption autofishDelayRetraction = new TimeDelayOption("autofishdelayretraction", 0);
     public static final BooleanConfigOption fishingBigFishRender = new BooleanConfigOption("fishingbigfishrender", true);
     public static final StringConfigOption fishingBigFishTip = new StringConfigOption("fishingbigfishtip", "&e一只肥大的鱼出现了!");
@@ -323,10 +323,13 @@ public class ConfigManager {
     public static final BooleanConfigOption itemMuseumDonateStateTooltip = new BooleanConfigOption("itemmuseumdonatestatetooltip", true);
     public static final BooleanConfigOption accessoryTooltip = new BooleanConfigOption("accessorytooltip", true);
     public static final BooleanConfigOption deployableHUD = new BooleanConfigOption("deployablehud", true);
-    public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", false);
+    public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", true);
     public static final BooleanConfigOption quickNav = new BooleanConfigOption("quicknav", true);
+    public static final BooleanConfigOption equipmentDisplay = new BooleanConfigOption("equipmentdisplay", true);
     public static final BooleanConfigOption gardenPlots = new BooleanConfigOption("gardenplots", true);
     public static final BooleanConfigOption gardenPlotsCloseScreen = new BooleanConfigOption("gardenplotsclosescreen", true);
+    public static final BooleanConfigOption auctionBazaarSearch = new BooleanConfigOption("auctionbazaarsearch", true);
+    public static final BooleanConfigOption signNumberInput = new BooleanConfigOption("signnumberinput", true);
     public static final BooleanConfigOption statusBarsShowHealthMax = new BooleanConfigOption("statusbarsshowhealthmax", true);
     public static final BooleanConfigOption statusBarsShowManaMax = new BooleanConfigOption("statusbarsshowmanamax", true);
     private static final List<String> STATUS_BAR_ICON_OPTIONS = List.of(
@@ -369,6 +372,18 @@ public class ConfigManager {
     public static final BooleanConfigOption petLevelRender = new BooleanConfigOption("petlevelrender", true);
     public static final BooleanConfigOption wolfSlayerSolver = new BooleanConfigOption("wolfslayersolver", true);
     public static final BooleanConfigOption preventMoveAfterDeath = new BooleanConfigOption("preventmoveafterdeath", false);
+    public static final BooleanConfigOption crystalHollowJungleTempleClipWaypoint = new BooleanConfigOption("crystalhollowjungletempleclipwaypoint", true);
+    public static final BooleanConfigOption dungeonUseReadyScreen = new BooleanConfigOption("dungeonusereadyscreen", false);
+    public static final BooleanConfigOption kuudraUseReadyScreen = new BooleanConfigOption("kuudrausereadyscreen", false);
+    public static final BooleanConfigOption partyWarpUseReadyScreen = new BooleanConfigOption("partywarpusereadyscreen", false);
+    public static final BooleanConfigOption autoFishAutoFlay = new BooleanConfigOption("autofishautoflay", false).flagAsMacroFeature();
+    public static final IntConfigOption autoFishAutoFlayMinUse = new IntConfigOption("autofishautoflayminuse", 1).flagAsMacroFeature();
+    public static final IntConfigOption autoFishAutoFlayMaxUse = new IntConfigOption("autofishautoflaymaxuse", 1).flagAsMacroFeature();
+    public static final BooleanConfigOption antiWormFishingBomber = new BooleanConfigOption("antiwormfishingbomber", false);
+    public static final BooleanConfigOption customDamageEffect = new BooleanConfigOption("customdamageeffect", false);
+    public static final BooleanConfigOption customDamageEffectCompact = new BooleanConfigOption("customdamageeffectcompact", false);
+    public static final BooleanConfigOption customDamageEffectCompactAll = new BooleanConfigOption("customdamageeffectcompactall", false);
+    public static final IntConfigOption customDamageEffectCount = new IntConfigOption("customdamageeffectcount", 100);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
     public static final StringConfigOption dungeonf7msgbotsimonsaysstart = new StringConfigOption("dungeonf7msgbotsimonsaysstart", "Simon Says开始咯!");
@@ -489,7 +504,7 @@ public class ConfigManager {
             Map.entry("工具类", List.of(inventoryFilter, chocolateFactoryShortcut, itemStarCountRender,
 
                     itemStarCountRenderColor1, itemStarCountRenderColor2,
-                    openfastcommandmenukeybinds, chatbutton, skydiaocustomcape,
+                    openfastcommandmenukeybinds, chatbutton, skydiaocustomcape, auctionBazaarSearch, signNumberInput,
                     blivelistener, blivelistenercode, blivemodetab, blivemodeentityname,
                     blivemodechat, blivemodescoreboard, blivemodehideserverid, bliveboardcastdankumu,
                     keepSprint, autoReconnect, afkInOtherPlace,
@@ -500,11 +515,13 @@ public class ConfigManager {
                     enchantTableSuperPairHelper, enchantedBookPreview, petLevelRender,
                     etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha,
 
-                    preventMoveAfterDeath
+                    preventMoveAfterDeath,
+
+                    dungeonUseReadyScreen, kuudraUseReadyScreen, partyWarpUseReadyScreen
             )),
             Map.entry("寻路系统", List.of(pfAllowBreak, pfAllowPlace, pfStopWhenTP, pfTimeout, pathfinderallowbreakwhengetslowmining, pfXRay)),
             Map.entry("自动类", List.of(macroReplay, macroReplaySelfCleaning, autoEnchantTableGame, autoHarp,
-                    autoFish, autoFishAutoJump, autoFishAutoMove, autoFishAutoRotation, lotusAtollAutofishKeep, autofishrethrowhookdelay, autofishDelayRetraction, autoFishAutoExchangeAirMode, autoFishAutoExchangeAirThreshold, autoFishAutoDiving,
+                    autoFish, autoFishAutoJump, autoFishAutoMove, autoFishAutoRotation, lotusAtollAutofishKeepJump, autofishrethrowhookdelay, autofishDelayRetraction, autoFishAutoExchangeAirMode, autoFishAutoExchangeAirThreshold, autoFishAutoDiving, autoFishAutoFlay, autoFishAutoFlayMinUse, autoFishAutoFlayMaxUse,
                     autoDojo, autoDojoControlPredictDist, autoDojoMasteryShootTiming,
                     skyblockriftautodanceroom, autoCarnivalAutoRestart, carnivalAutoFruitDigger, carnivalAutoShootZombie, carnivalAutoShootZombieOffset,
                     skyblockautobloodfiend, skyblockautobloodfiendlowhealth,
@@ -516,7 +533,8 @@ public class ConfigManager {
                     crystalHollowScanYellow, crystalHollowScanOrange, crystalHollowScanGreen,
                     crystalHollowScanGoblinKing, crystalHollowScanDragonLair, crystalHollowScanWormFishSpot,
                     crystalHollowScanCorleone, crystalHollowScanFairyGrotto, crystalHollowScanBear3,
-                    crystalHollowHelperDebug, crystalHollowDupServerTipper, crystalHollowHelperDisableThreadLimit, crystalHollowWaypoint, crystalHollowMetalDetector,
+                    crystalHollowHelperDebug, crystalHollowDupServerTipper, crystalHollowHelperDisableThreadLimit,
+                    crystalHollowWaypoint, crystalHollowMetalDetector, crystalHollowJungleTempleClipWaypoint, antiWormFishingBomber,
                     genshinImpactHeatColdRender, miningCommissionEntityESP, autoEvaluateFossils,
                     autoEvaluateFossilsAutoRestart, pinglessMining, miningAbilitiesAvaliableTitle, miningTabHUD, pickaxeAbilityHUD)),
             Map.entry("combat", List.of(
@@ -574,8 +592,8 @@ public class ConfigManager {
                     handSwingPointOffsetX, handSwingPointOffsetY, handSwingPointOffsetZ,
                     handSwingSpeedMultiplier,
                     itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
-                    quickNav, openQuickNavConfig,
-                    betterStorage,
+                    quickNav, openQuickNavConfig, equipmentDisplay,
+                    betterStorage, customDamageEffect, customDamageEffectCompact, customDamageEffectCompactAll, customDamageEffectCount,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,
                     statusBarHealthIcon, statusBarManaIcon, statusBarDefenseIcon,
                     statusBarExperienceIcon, statusBarSpeedIcon, statusBarAirIcon, statusBarVitalityIcon,
@@ -634,8 +652,8 @@ public class ConfigManager {
             Int2ObjectMap.entry(2, List.of(macroReplay, macroReplaySelfCleaning)),
             Int2ObjectMap.entry(3, List.of(bossbar, starrailNotification, starrailNotificationSound)),
             Int2ObjectMap.entry(5, List.of(dungeonf7msgbotsimonsaysstart, dungeonf7msgbotsimonsays1, dungeonf7msgbotsimonsays2, dungeonf7msgbotsimonsays3, dungeonf7msgbotsimonsays4, dungeonf7msgbotsimonsays5, dungeonf7msgbotmelodystart, dungeonf7msgbotmelody1, dungeonf7msgbotmelody2, dungeonf7msgbotmelody3, dungeonf7msgbotmelody4)),
-            Int2ObjectMap.entry(6, List.of(dynamicSpot))
-
+            Int2ObjectMap.entry(6, List.of(dynamicSpot)),
+            Int2ObjectMap.entry(7, List.of(statusBars))
     );
 
     static {
