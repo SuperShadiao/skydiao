@@ -1,6 +1,7 @@
 package pers.XiaoShadiao.skydiao.compat.rei;
 
 import dev.architectury.event.EventResult;
+import me.shedaniel.rei.RoughlyEnoughItemsCoreClient;
 import me.shedaniel.math.Rectangle;
 import me.shedaniel.rei.RoughlyEnoughItemsCoreClient;
 import me.shedaniel.rei.api.client.entry.renderer.EntryRendererRegistry;
@@ -107,32 +108,16 @@ public class SkydiaoReiPlugin implements REIClientPlugin {
             registry.add(new NpcTrackCategory());
             registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.COMPASS)));
         }
+        registry.add(new ReforgeCategory());
+        if (ConfigManager.reiMobDrops.getValue()) {
+            registry.add(new MobDropCategory());
+        }
         if (ConfigManager.reiWiki.getValue()) {
             registry.add(new WikiCategory());
             registry.addWorkstations(CategoryIdentifier.of(WikiDisplay.CATEGORY_ID), EntryStacks.of(new ItemStack(Items.BOOK)));
         }
-        if (ConfigManager.reiMobDrops.getValue()) {
-            registry.add(new MobDropCategory());
-        }
-        ItemStack craftingIcon = new ItemStack(Items.CRAFTING_TABLE);
-        ItemStack forgeIcon = new ItemStack(Items.ANVIL);
-        ItemStack npcShopIcon = new ItemStack(Items.GOLD_NUGGET);
-        ItemStack katIcon = new ItemStack(Items.BONE);
 
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.CRAFTING_ID,
-                Component.literal("Skyblock Crafting"), craftingIcon, 73));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.FORGE_ID,
-                Component.literal("Skyblock Forge"), forgeIcon, 84));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.NPC_SHOP_ID,
-                Component.literal("Skyblock NPC Shop"), npcShopIcon, 73));
-        registry.add(new SkyblockRecipeCategory(SkyblockRecipeDisplay.KAT_ID,
-                Component.literal("Kat Upgrade"), katIcon, 64));
-        registry.add(new NpcTrackCategory());
-        registry.add(new MobDropCategory());
-        registry.add(new ReforgeCategory());
-        // Wiki 最后注册，保证它排在 REI 分类列表末尾
-        registry.add(new WikiCategory());
-
+        if (!ConfigManager.reiHideVanilla.getValue()) return;
         if (!ConfigManager.reiHideVanilla.getValue()) return;
         registry.addWorkstations(CategoryIdentifier.of(NpcTrackDisplay.CATEGORY_ID),
                 EntryStacks.of(new ItemStack(Items.COMPASS)));
