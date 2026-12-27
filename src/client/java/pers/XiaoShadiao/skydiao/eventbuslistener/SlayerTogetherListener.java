@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.hud.XSDHUD;
 import pers.XiaoShadiao.skydiao.irc.XSDIRCConfig;
-import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatClientManager;
 import pers.XiaoShadiao.skydiao.ircinner.api.v1.ChatPacket;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
@@ -72,7 +71,7 @@ public class SlayerTogetherListener extends AbstractListener {
         if(mc.player == null) return;
 
         String message = ToolList.getInstance().deleteColorCode(component.getString());
-        if (message.matches("(SLAYER MINI-BOSS (.*) has spawned!|SLAYER MINIBOSS! (.*) spawned!)")) {
+        if (message.matches("(SLAYER MINI-BOSS (.*) has spawned!|(SLAYER)? ?MINIBOSS! (.*) spawned!)")) {
             String killsLine = null;
             for (String s : ToolList.getInstance().fetchScoreboardLinesNoColor()) {
                 if(s.matches(" ?\\d+/\\d+ Kills")) {

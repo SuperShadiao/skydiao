@@ -202,6 +202,13 @@ public class MixinXSDSafeSession extends User {
             if (status == 304) {
                 return new MinecraftClient.ServiceResponse<>(null, cachedEtag, retryAfter);
             }
+            if (status == 429) {
+                try {
+                    Thread.sleep(10000);
+                    return execute(method, url, body, responseType,
+                            cachedEtag, proxy, authenticated);
+                } catch (Exception ignored) {}
+            }
             String etag = connection.getHeaderField("ETag");
             if (status >= 400) {
                 InputStream errorStream = connection.getErrorStream();

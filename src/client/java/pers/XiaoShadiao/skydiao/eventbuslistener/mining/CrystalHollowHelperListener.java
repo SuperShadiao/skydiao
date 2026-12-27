@@ -40,6 +40,19 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
 
     public boolean inCN;
     public static final Object2LongArrayMap<String> visitedServer = new Object2LongArrayMap<>();
+    /**
+     * 本次水晶矿洞实例里已经扫描到的结构位置，给地图 HUD 读取。
+     * 和 Waypoint 那条线完全分开，这样不管 Waypoint 开关如何、结构是否被临时点覆盖，HUD 都能拿到完整数据。
+     */
+    private static final Map<StructureType, BlockPos> discoveredStructures = new EnumMap<>(StructureType.class);
+    /** 上面这张表的只读视图，避免 HUD 每帧都创建包装对象。 */
+    private static final Map<StructureType, BlockPos> DISCOVERED_VIEW = Collections.unmodifiableMap(discoveredStructures);
+
+    /** 当前已发现的结构（不可变视图），键为结构类型。 */
+    public static Map<StructureType, BlockPos> getDiscoveredStructures() {
+        return DISCOVERED_VIEW;
+    }
+
     private static final int MAX_SCAN_THREADS = 13;
     private ClientLevel scannerLevel;
     private boolean warnedThreadLimit;
@@ -106,6 +119,7 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
         scannerInfos.clear();
         scannerLevel = null;
         warnedThreadLimit = false;
+        discoveredStructures.clear();
     }
 
     private void onLastRender(LevelRenderContext context) {
@@ -198,6 +212,7 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
             ToolList.printChatMessage(Component.literal("§a[小沙雕] §c扫描" + type.displayName() + "§c时发生错误, 请查看日志"));
         } else if (position != null) {
             ToolList.printChatMessage(Component.literal("§a[小沙雕] 在这个服务器发现了一个" + type.displayName() + "§a! §e(" + (int) Math.sqrt(position.distToCenterSqr(mc.player.position())) + "m) (" + position + ")"));
+            discoveredStructures.put(type, position);
             if (type == StructureType.FAIRY_GROTTO) {
                 ToolList.printChatMessage(Component.literal("§a[小沙雕] §e已自动关闭其他区域的扫描器"));
             }
@@ -987,29 +1002,32 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
         return null;
     }
 
-    private enum StructureType {
-        BLUE("§b蓝色水晶", "Lost Precursor City", 121, 130),
-        PURPLE("§5紫色水晶", "Jungle Temple", 72, 81),
-        YELLOW("§e黄色水晶", "Khazad-dûm", 0, 63),
-        ORANGE("§6橙色水晶", "Goblin Queen's Den", 125, 140),
-        GREEN("§a绿色水晶", "Mines of Divan", 97, 102),
-        GOBLIN_KING("§6王下一桶", "King Yolkar", 82, 168),
-        DRAGON_LAIR("§c那位来客", "Dragon's Lair", 64, 189),
-        WORM_FISH_SPOT("§c可以烤鱼钩的地方", "Unknown", 64, 189),
-        CORLEONE("§a骷髅王", "Corleone", 64, 189),
-        FAIRY_GROTTO("§d粉色小狗", "Fairy Grotto", 64, 189),
-        BEAR3("§e熊出没", "Unknown", 64, 189);
+    public enum StructureType {
+        BLUE("§b蓝色水晶", "Lost Precursor City", 121, 130, 0xFF4FA8FF),
+        PURPLE("§5紫色水晶", "Jungle Temple", 72, 81, 0xFFB45CFF),
+        YELLOW("§e黄色水晶", "Khazad-dûm", 0, 63, 0xFFFFE14D),
+        ORANGE("§6橙色水晶", "Goblin Queen's Den", 125, 140, 0xFFFF8C1A),
+        GREEN("§a绿色水晶", "Mines of Divan", 97, 102, 0xFF35C759),
+        GOBLIN_KING("§6王下一桶", "King Yolkar", 82, 168, 0xFF8B0000),
+        DRAGON_LAIR("§c那位来客", "Dragon's Lair", 64, 189, 0xFFFF4747),
+        WORM_FISH_SPOT("§c可以烤鱼钩的地方", "Unknown", 64, 189, 0xFFA0E0FF),
+        CORLEONE("§a骷髅王", "Corleone", 64, 189, 0xFFFFFFFF),
+        FAIRY_GROTTO("§d粉色小狗", "Fairy Grotto", 64, 189, 0xFFFF8FD8),
+        BEAR3("§e熊出没", "Unknown", 64, 189, 0xFFC2B280);
 
         private final String displayName;
         private final String waypointName;
         private final int minY;
         private final int maxY;
+        /** 地图 HUD 上这个结构的标记颜色。 */
+        private final int mapColor;
 
-        StructureType(String displayName, String waypointName, int minY, int maxY) {
+        StructureType(String displayName, String waypointName, int minY, int maxY, int mapColor) {
             this.displayName = displayName;
             this.waypointName = waypointName;
             this.minY = minY;
             this.maxY = maxY;
+            this.mapColor = mapColor;
         }
 
         public boolean isEnabled() {
@@ -1034,6 +1052,10 @@ public class CrystalHollowHelperListener extends AbstractMiningListener {
 
         public String waypointName() {
             return waypointName;
+        }
+
+        public int mapColor() {
+            return mapColor;
         }
 
         public boolean isInRange(int y) {

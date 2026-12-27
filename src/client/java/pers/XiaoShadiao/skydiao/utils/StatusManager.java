@@ -150,7 +150,7 @@ public class StatusManager extends Thread implements IIRCConfig.IHypixelOnlineIn
     }
 
     public boolean isInRavengard() {
-        return "RAVENGARD_DUNGEON_TRIO".equals(gameMode) || "RAVENGARD_HUB".equals(gameMode);
+        return "RAVENGARD_DUNGEON_TRIO".equals(gameMode) || "RAVENGARD_HUB".equals(gameMode) || "RAVENGARD_DUNGEON".equals(gameMode);
     }
 
     public boolean isInSafari() {

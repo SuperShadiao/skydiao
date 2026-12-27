@@ -465,6 +465,11 @@ public final class PriceDataManager {
             }
 
             if (response.statusCode() != 200) {
+                if (response.statusCode() == 530) {
+                    // Cloudflare 源站不可达，后端已知的临时状态，不在聊天栏提示“获取失败”
+                    LOGGER.warn("请求 {} 失败: HTTP 530（源站暂不可用）", url);
+                    return null;
+                }
                 FetchFailureNotifier.recordFailure(url);
                 LOGGER.warn("请求 {} 失败: HTTP {}", url, response.statusCode());
                 return null;

@@ -310,6 +310,10 @@ public final class MuseumDataManager {
      * 这些都是服务端已知的临时状态，不应该触发聊天栏的“获取失败”提示。</p>
      */
     private static boolean isKnownUpstreamIssue(String url, int statusCode, String body) {
+        if (statusCode == 530) {
+            // Cloudflare 源站不可达，任何接口都可能出现，属于后端已知的临时状态
+            return true;
+        }
         if (isUpstreamUnavailable(body)) {
             return true;
         }

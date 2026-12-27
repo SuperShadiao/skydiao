@@ -61,6 +61,9 @@ public final class QuiverTracker {
 
     private static final Minecraft MC = Minecraft.getInstance();
 
+    /** 物品栏第 9 格：SkyBlock 的箭矢预览物品固定放在这里。 */
+    private static final int QUIVER_PREVIEW_SLOT = 8;
+
     private static String arrowType = "";
     private static int arrowAmount;
     private static int arrowColor = 0xFFFFFFFF;
@@ -135,7 +138,46 @@ public final class QuiverTracker {
             needsScan = false;
             updateBowState(player);
             scanInventory(player);
+            scanQuiverPreview(player);
             scanQuiverMenu(client);
+        }
+    }
+
+    /**
+     * 读取物品栏第 9 格的箭矢预览物品：物品名称即当前选中的箭矢类型，
+     * lore 中的 "Arrows Remaining" 即剩余数量。
+     */
+    private static void scanQuiverPreview(Player player) {
+        ItemStack preview = player.getInventory().getItem(QUIVER_PREVIEW_SLOT);
+        if (preview.isEmpty() || !hasQuiverArrowTag(preview)) {
+            return;
+        }
+
+        String name = cleanText(preview.getHoverName().getString());
+        if (name.isEmpty()) {
+            return;
+        }
+
+        arrowType = normalizeType(name);
+        ItemStack icon = preview.copy();
+        icon.setCount(1);
+        arrowIcon = icon;
+
+        TextColor nameColor = preview.getHoverName().getStyle().getColor();
+        if (nameColor != null) {
+            arrowColor = 0xFF000000 | nameColor.getValue();
+        } else {
+            ArrowIconInfo info = ARROW_ICONS.get(arrowType);
+            arrowColor = info != null ? info.color() : 0xFFFFFFFF;
+        }
+
+        for (Component line : getLoreComponents(preview)) {
+            Matcher remaining = ARROWS_REMAINING.matcher(cleanText(line.getString()));
+            if (remaining.find()) {
+                arrowAmount = parseAmount(remaining.group(1));
+                amountKnown = true;
+                break;
+            }
         }
     }
 

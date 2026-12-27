@@ -15,8 +15,9 @@ public class MixinPlayerTabOverlay {
     @WrapMethod(method = "getNameForDisplay")
     public Component get(PlayerInfo playerInfo, Operation<Component> original) {
         Component call = original.call(playerInfo);
-        if(ConfigManager.blivemodetab.getValue()) call = ComponentHelper.wrapAsSensitive(call, true, false);
+        // 先隐藏服务器号、后打敏感词标记，避免标记被 ServerIdSpooferLiteralContents 覆盖掉
         if(ConfigManager.blivemodehideserverid.getValue()) call = ComponentHelper.wrapAsServerIdSpoof(call);
+        if(ConfigManager.blivemodetab.getValue()) call = ComponentHelper.wrapAsSensitive(call, true, false);
         return call;
     }
 

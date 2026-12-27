@@ -3,8 +3,8 @@ package pers.XiaoShadiao.skydiao.eventbuslistener;
 import com.mojang.blaze3d.vertex.PoseStack;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -21,6 +21,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
@@ -31,13 +32,16 @@ import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
 import java.awt.*;
-import java.util.*;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 public class CustomDamageDisplay extends AbstractListener {
 
     public static class DamageData {
         public Vec3 position;
+        private Vec3 currentRenderPosition;
+        private Vec3 deltaMove = Vec3.ZERO;
         public int damage;
         public int colorFade1;
         public int colorFade2;
@@ -53,7 +57,8 @@ public class CustomDamageDisplay extends AbstractListener {
 
         public DamageData(Vec3 position, int damage, int colorFade1, int colorFade2, boolean isCritical, boolean isLucklyCritical, boolean isWeakness, boolean isResistance) {
             this.position = position;
-            this.damage = damage;
+            this.currentRenderPosition = position.offsetRandom(mc.level == null ? RandomSource.create() : mc.level.getRandom(), 0.5f);
+            this.damage = Math.max(1, damage);
             this.colorFade1 = colorFade1;
             this.colorFade2 = colorFade2;
             this.isCritical = isCritical;
@@ -132,11 +137,25 @@ public class CustomDamageDisplay extends AbstractListener {
         public void updateAnimation(float partialTick) {
             damageChangedAnimation -= partialTick;
             animation += partialTick;
+            Vec3 offset = position.subtract(currentRenderPosition);
+
+            double deltaMoveScaleX = Math.clamp(Math.abs(offset.x()), 0, 1);
+            double deltaMoveScaleY = Math.clamp(Math.abs(offset.y()), 0, 1);
+            double deltaMoveScaleZ = Math.clamp(Math.abs(offset.z()), 0, 1);
+
+            Vec3 deltaMoveOffset = offset.subtract(deltaMove);
+            deltaMove = deltaMove.add(deltaMoveOffset.multiply(partialTick / 10, partialTick / 10, partialTick / 10));
+
+            currentRenderPosition = currentRenderPosition.add(
+                    deltaMove
+                            .multiply(partialTick / 10, partialTick / 10, partialTick / 10)
+                            .multiply(deltaMoveScaleX, deltaMoveScaleY, deltaMoveScaleZ)
+            );
         }
 
         public void draw(LevelRenderContext context) {
             DamageData data = this;
-            Vec3 pos = data.position;
+            Vec3 pos = data.currentRenderPosition;
 
             Vec3 camera = context.levelState().cameraRenderState.pos;
             double dx = pos.x - camera.x;
@@ -164,7 +183,7 @@ public class CustomDamageDisplay extends AbstractListener {
                     float damageChangedScale = 1 + (damageChangedAnimation / 7) * 0.2f;
                     poseStack.scale(damageChangedScale, damageChangedScale, damageChangedScale);
                 }
-                drawTextEffect(context, i, strLen, -halfWidth + charOffsets[i], charSequences[i], data);
+                drawTextEffect(context, i, strLen, -halfWidth + charOffsets[i], 0, charSequences[i], data);
                 poseStack.popPose();
             }
 
@@ -172,11 +191,7 @@ public class CustomDamageDisplay extends AbstractListener {
             submit(context, context.poseStack());
         }
 
-        /**
-         * 重建文本缓存，只在伤害/暴击状态变化时执行。
-         */
-        private void rebuildText() {
-            textDirty = false;
+        public String getDamageText() {
             StringBuilder builder = new StringBuilder(String.valueOf(damage));
             if (isCritical) {
                 builder.append("!!");
@@ -184,7 +199,20 @@ public class CustomDamageDisplay extends AbstractListener {
                     builder.append('!');
                 }
             }
-            String text = builder.toString();
+            return builder.toString();
+        }
+
+        public Style getDamageTextStyle() {
+            return Style.EMPTY;
+        }
+
+        /**
+         * 重建文本缓存，只在伤害/暴击状态变化时执行。
+         */
+        private void rebuildText() {
+            textDirty = false;
+
+            String text = getDamageText();
             if (text.equals(damageText)) {
                 return;
             }
@@ -195,7 +223,7 @@ public class CustomDamageDisplay extends AbstractListener {
             charOffsets = new float[length];
             float offset = 0;
             for (int i = 0; i < length; i++) {
-                charSequences[i] = FormattedCharSequence.codepoint(text.charAt(i), Style.EMPTY);
+                charSequences[i] = FormattedCharSequence.codepoint(text.charAt(i), getDamageTextStyle());
                 charOffsets[i] = offset;
                 offset += ToolList.mc.font.width(charSequences[i]);
             }
@@ -335,7 +363,11 @@ public class CustomDamageDisplay extends AbstractListener {
             }
         }
 
-        public void drawTextEffect(LevelRenderContext context, int charIndex, double charIndexLength, float x, FormattedCharSequence text, DamageData data) {
+        public boolean isContentNumber() {
+            return true;
+        }
+
+        public void drawTextEffect(LevelRenderContext context, int charIndex, double charIndexLength, float x, float y, FormattedCharSequence text, DamageData data) {
 
             PoseStack poseStack = context.poseStack();
             Font font = ToolList.mc.font;
@@ -345,7 +377,7 @@ public class CustomDamageDisplay extends AbstractListener {
 
             float charWidth = font.width(text);      // 本字的排版宽度（advance）
             float pivotX = x + charWidth / 2f;       // x 本身已是行内偏移，直接加半宽
-            float pivotY = font.lineHeight / 2f;                     // 字形可见区中心；用 font.lineHeight/2f(=4.5) 也行，见下
+            float pivotY = y + font.lineHeight / 2f;                     // 字形可见区中心；用 font.lineHeight/2f(=4.5) 也行，见下
 
             poseStack.scale(0.8f, 1, 2);
             poseStack.translate(pivotX, pivotY, 0);  // 原点搬到字心
@@ -372,7 +404,87 @@ public class CustomDamageDisplay extends AbstractListener {
 
             submitText(context,
                     poseStack,
-                    x, 0,
+                    x, y,
+                    text,
+                    true,
+                    Font.DisplayMode.SEE_THROUGH,
+                    LightCoordsUtil.FULL_BRIGHT,
+                    lerpColor(charIndex / charIndexLength, data.colorFade1, data.colorFade2),
+                    0,
+                    0xFF000000);
+        }
+
+    }
+
+    public static class DecorationDamageData extends DamageData {
+
+        private final String text;
+        private final boolean specialFadeMode;
+
+        public DecorationDamageData(Vec3 position, String text, int colorFade1, int colorFade2, boolean isCritical, boolean isLucklyCritical, boolean specialFadeMode) {
+            super(position, 0, colorFade1, colorFade2, isCritical, isLucklyCritical, false, false);
+            this.text = Objects.requireNonNull(text);
+            this.specialFadeMode = specialFadeMode;
+            this.shouldNotReplaced = true;
+        }
+
+        public String getDamageText() {
+            StringBuilder builder = new StringBuilder(text);
+            if (isCritical) {
+                builder.append("!!");
+                if (isLucklyCritical) {
+                    builder.append('!');
+                }
+            }
+            return builder.toString();
+        }
+
+        public boolean isContentNumber() {
+            return false;
+        }
+
+        public void drawTextEffect(LevelRenderContext context, int charIndex, double charIndexLength, float x, float y, FormattedCharSequence text, DamageData data) {
+
+            if(!specialFadeMode) {
+                super.drawTextEffect(context, charIndex, charIndexLength, x, y - 24, text, data);
+                return;
+            }
+
+            PoseStack poseStack = context.poseStack();
+            Font font = ToolList.mc.font;
+
+            float actualAnimation = animation - charIndex * 0.8f;
+            if (actualAnimation < 0) return;
+
+            float charWidth = font.width(text);      // 本字的排版宽度（advance）
+            float pivotX = x + charWidth / 2f;       // x 本身已是行内偏移，直接加半宽
+            float pivotY = y + font.lineHeight / 2f;                     // 字形可见区中心；用 font.lineHeight/2f(=4.5) 也行，见下
+
+            poseStack.scale(0.8f, 1, 2);
+            poseStack.translate(pivotX, pivotY, 0);  // 原点搬到字心
+            if (actualAnimation < 7) {
+                float fadeInScale = 1 + (7 - actualAnimation) / 7;
+                float bounce = Mth.sin(6 * Math.PI * actualAnimation / 7) * 0.3f * (7 - actualAnimation) / 7;
+                poseStack.scale(fadeInScale, fadeInScale, 1);
+                poseStack.scale(1 + bounce * 1.3f, 1 - bounce, 1);
+            }
+
+            float fadeOutStartAnimation = 32 + charIndex * 0.4f;
+            actualAnimation += charIndex * 0.4f;
+            if(actualAnimation > fadeOutStartAnimation) {
+                float fadeOutScale = Math.max(0, 1 - (actualAnimation - fadeOutStartAnimation) / 2f);
+                poseStack.scale(fadeOutScale, fadeOutScale, fadeOutScale);
+
+                if(fadeOutScale <= 0 && charIndex == charIndexLength - 1) {
+                    shouldRemoved = true;
+                }
+            }
+
+            poseStack.translate(-pivotX, -pivotY, 0);
+
+            submitText(context,
+                    poseStack,
+                    x, y,
                     text,
                     true,
                     Font.DisplayMode.SEE_THROUGH,
@@ -409,7 +521,7 @@ public class CustomDamageDisplay extends AbstractListener {
             DamageData actuallyPut = damageData;
             Boolean combine = ConfigManager.customDamageEffectCompact.getValue();
             Boolean combineAll = ConfigManager.customDamageEffectCompactAll.getValue();
-            if(combine || combineAll) {
+            if((combine || combineAll) && damageData.isContentNumber()) {
                 for (DamageData data : this.keySet()) {
                     double dist;
                     if(
@@ -498,50 +610,68 @@ public class CustomDamageDisplay extends AbstractListener {
                                     // NON CRIT  - empty[style={!italic}, siblings=[literal{1,862}[style={color=gray}]]]
 
                                     boolean isCritical = false;
+                                    boolean isLucklyCritical = false; // Overload
+                                    boolean isTrueDamage = false;
                                     int colorFade1 = 0;
                                     int colorFade2 = 0;
                                     StringBuilder strDmg = null;
-                                    if (component.getSiblings().size() > 1) {
-                                        for (Component sibling : component.getSiblings()) {
+                                    if (!component.getSiblings().isEmpty()) {
+                                        a: for (Component sibling : component.getSiblings()) {
                                             String string = sibling.getString();
-                                            if (string.equals("✧")) {
-                                                isCritical = true;
-                                                continue;
-                                            }
-                                            if (string.equals("❤")) {
-                                                continue;
-                                            }
-                                            if (string.contains(",")) {
-                                                string = string.replace(",", "");
-                                            }
-                                            if (string.isBlank()) {
-                                                continue;
-                                            }
-                                            if (StringUtils.isNumeric(string)) {
-                                                if (strDmg == null) {
-                                                    strDmg = new StringBuilder();
+                                            for (int i = 0; i < string.length(); i++) {
+                                                char c = string.charAt(i);
+                                                if (c == '✧') {
+                                                    isCritical = true;
+                                                    continue;
                                                 }
-                                                strDmg.append(string);
-                                            } else {
-                                                strDmg = null;
-                                                break;
+                                                if (c == '✯') {
+                                                    isLucklyCritical = true;
+                                                    continue;
+                                                }
+                                                if ("❤+⚔☄♞".indexOf(c) != -1) {
+                                                    continue;
+                                                }
+                                                if (c == ',') {
+                                                    continue;
+                                                }
+                                                if (c == '✷') {
+                                                    isTrueDamage = true;
+                                                    continue;
+                                                }
+                                                if (Character.isWhitespace(c)) {
+                                                    continue;
+                                                }
+                                                if (Character.isDigit(c)) {
+                                                    if (strDmg == null) {
+                                                        strDmg = new StringBuilder();
+                                                    }
+                                                    strDmg.append(c);
+                                                } else {
+                                                    strDmg = null;
+                                                    break a;
+                                                }
                                             }
                                         }
-                                        if (isCritical) {
+
+                                        if(isTrueDamage) {
+                                            isCritical = true;
+                                            colorFade1 = new Color(0xD6, 0xFF, 0xFF).getRGB();
+                                            colorFade2 = new Color(0xFF, 0xD6, 0xFF).getRGB();
+                                        } else if (isCritical) {
                                             colorFade1 = Color.ORANGE.getRGB();
                                             colorFade2 = Color.RED.getRGB();
+                                        } else if (component.getSiblings().size() == 1) {
+                                            String string = component.getString().replace(",", "");
+                                            if (StringUtils.isNumeric(string)) {
+                                                strDmg = new StringBuilder(string);
+
+                                                colorFade1 = colorFade2 = component.getSiblings().getFirst().getStyle().getColor().getValue() | 0xFF000000;
+                                                if (-5592406 == colorFade1 /*Gray*/) {
+                                                    colorFade1 = colorFade2 = Color.YELLOW.getRGB();
+                                                }
+                                            }
                                         } else {
                                             colorFade1 = colorFade2 = Color.YELLOW.getRGB();
-                                        }
-                                    } else if (component.getSiblings().size() == 1) {
-                                        String string = component.getString().replace(",", "");
-                                        if (StringUtils.isNumeric(string)) {
-                                            strDmg = new StringBuilder(string);
-
-                                            colorFade1 = colorFade2 = component.getSiblings().getFirst().getStyle().getColor().getValue() | 0xFF000000;
-                                            if (-5592406 == colorFade1 /*Gray*/) {
-                                                colorFade1 = colorFade2 = Color.YELLOW.getRGB();
-                                            }
                                         }
                                     }
 
@@ -555,10 +685,25 @@ public class CustomDamageDisplay extends AbstractListener {
                                                     colorFade1,
                                                     colorFade2,
                                                     isCritical,
-                                                    false,
+                                                    isLucklyCritical,
                                                     false,
                                                     false
                                             ), System.currentTimeMillis());
+
+                                            if(isTrueDamage && !ConfigManager.customDamageEffectDontPopText.getValue()) {
+                                                damageDataMap.put(
+                                                        new DecorationDamageData(
+                                                                armorStand.position(),
+                                                                "真伤",
+                                                                colorFade1,
+                                                                colorFade2,
+                                                                isCritical,
+                                                                isLucklyCritical,
+                                                                false
+                                                        ), System.currentTimeMillis()
+                                                );
+                                            }
+
                                             mc.level.removeEntity(id, Entity.RemovalReason.DISCARDED);
                                             return true;
                                         } catch (NumberFormatException e) {

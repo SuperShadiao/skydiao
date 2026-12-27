@@ -63,7 +63,7 @@ public class ConfigManager {
             super.setValue(value);
         }
     };
-    public static final StringConfigOption blivelistenercode = new StringConfigOption("blivelistenercode", "");
+    public static final StringConfigOption blivelistenercode = new StringConfigOption("blivelistenercode", "").setParent(blivelistener);
     public static final BooleanConfigOption cooltitle = new BooleanConfigOption("cooltitle", true) {
         @Override
         public void setValue(Boolean value) {
@@ -79,7 +79,7 @@ public class ConfigManager {
     public static final ColorConfigOption lyricColor2 = new ColorConfigOption("lyriccolor2", new Color(0xFF, 0xFF, 0xFF).getRGB());
 
     public static final BooleanConfigOption mineshaftSharing = new BooleanConfigOption("skyblockmineshaftsharing", true);
-    public static final BooleanConfigOption mineshaftShareCorpseInChat = new BooleanConfigOption("mineshaftsharecorpseinchat", false);
+    public static final BooleanConfigOption mineshaftShareCorpseInChat = new BooleanConfigOption("mineshaftsharecorpseinchat", false).setParent(mineshaftSharing);
     public static final BooleanConfigOption corpseProfitTracker = new BooleanConfigOption("corpseprofittracker", true);
     public static final BooleanConfigOption rareDropDetector = new BooleanConfigOption("raredropdetector", true);
     public static final BooleanConfigOption autogg = new BooleanConfigOption("autogg", true);
@@ -91,9 +91,9 @@ public class ConfigManager {
     public static final BooleanConfigOption autoHarp = new BooleanConfigOption("skyblockautoplayharp", false);
 
     public static final BooleanConfigOption bossbar = new BooleanConfigOption("bossbar", true);
-    public static final BooleanConfigOption bossbarShowHealth = new BooleanConfigOption("bossbarshowhealth", true);
-    public static final BooleanConfigOption bossbarAddTargetEntity = new BooleanConfigOption("bossbaraddtargetentity", true);
-    public static final IntConfigOption bossbarDisplayLimit = new IntConfigOption("bossbardisplaylimit", 3);
+    public static final BooleanConfigOption bossbarShowHealth = new BooleanConfigOption("bossbarshowhealth", true).setParent(bossbar);
+    public static final BooleanConfigOption bossbarAddTargetEntity = new BooleanConfigOption("bossbaraddtargetentity", true).setParent(bossbar);
+    public static final IntConfigOption bossbarDisplayLimit = new IntConfigOption("bossbardisplaylimit", 3).setParent(bossbar);
     public static final BooleanConfigOption noblind = new BooleanConfigOption("removeblindnessrender", false);
     public static final BooleanConfigOption nosuffoverlay = new BooleanConfigOption("nosuffoverlay", false);
     public static final BooleanConfigOption chocolateFactoryShortcut = new BooleanConfigOption("chocolatefactoryshortcut", false);
@@ -121,13 +121,13 @@ public class ConfigManager {
     public static final StringConfigOption inventoryFilterRegex = new StringConfigOption("inventoryfilterregex", "");
     public static final StringConfigOption inventoryFilterRegexList = new StringConfigOption("inventoryfilterregexlist", "[]");
     public static final BooleanConfigOption autoFish = new BooleanConfigOption("autofish", false).flagAsMacroFeature();
-    public static final BooleanConfigOption autoFishAutoJump = new BooleanConfigOption("autofishautojump", true).flagAsMacroFeature();
-    public static final BooleanConfigOption autoFishAutoMove = new BooleanConfigOption("autofishautomove", false).flagAsMacroFeature();
-    public static final BooleanConfigOption autoFishAutoRotation = new BooleanConfigOption("autofishautorotation", true).flagAsMacroFeature();
-    public static final TimeDelayOption autofishrethrowhookdelay = new TimeDelayOption("autofishrethrowhookdelay", 0).flagAsMacroFeature();
-    public static final BooleanConfigOption autoFishAutoExchangeAirMode = new BooleanConfigOption("autofishautoexchangeairmode", false).flagAsMacroFeature();
-    public static final BooleanConfigOption autoFishAutoDiving = new BooleanConfigOption("autofishautodiving", false).flagAsMacroFeature();
-    public static final DoubleConfigOption autoFishAutoExchangeAirThreshold = new DoubleConfigOption("autofishautoexchangeairthreshold", 0.25).flagAsMacroFeature();
+    public static final BooleanConfigOption autoFishAutoJump = new BooleanConfigOption("autofishautojump", true).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final BooleanConfigOption autoFishAutoMove = new BooleanConfigOption("autofishautomove", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final BooleanConfigOption autoFishAutoRotation = new BooleanConfigOption("autofishautorotation", true).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final TimeDelayOption autofishrethrowhookdelay = new TimeDelayOption("autofishrethrowhookdelay", 0).<TimeDelayOption>flagAsMacroFeature().setParent(autoFish);
+    public static final BooleanConfigOption autoFishAutoExchangeAirMode = new BooleanConfigOption("autofishautoexchangeairmode", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final BooleanConfigOption autoFishAutoDiving = new BooleanConfigOption("autofishautodiving", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final DoubleConfigOption autoFishAutoExchangeAirThreshold = new DoubleConfigOption("autofishautoexchangeairthreshold", 0.25).<DoubleConfigOption>flagAsMacroFeature().setParent(autoFish);
     public static final BooleanConfigOption pfAllowBreak = new BooleanConfigOption("pathfinderallowbreak", false);
     public static final BooleanConfigOption pfAllowPlace = new BooleanConfigOption("pathfinderallowplace", false);
     public static final BooleanConfigOption pfStopWhenTP = new BooleanConfigOption("pathfinderstopwhentp", false);
@@ -135,12 +135,12 @@ public class ConfigManager {
     public static final BooleanConfigOption pathfinderallowbreakwhengetslowmining = new BooleanConfigOption("pathfinderallowbreakwhengetslowmining", false);
     public static final BooleanConfigOption pfXRay = new BooleanConfigOption("pathfinderxray", false);
     public static final BooleanConfigOption autoDojo = new BooleanConfigOption("autodojo", false);
-    public static final IntConfigOption autoDojoControlPredictDist = new IntConfigOption("autodojocontrolpredictdist", 8);
-    public static final SelectConfigOption autoDojoMasteryShootTiming = new SelectConfigOption("autodojomasteryshoottiming", 2, List.of("0.0s", "0.1s", "0.2s", "0.3s", "0.4s", "0.5s", "0.6s", "0.7s", "0.8s", "0.9s"));
+    public static final IntConfigOption autoDojoControlPredictDist = new IntConfigOption("autodojocontrolpredictdist", 8).setParent(autoDojo);
+    public static final SelectConfigOption autoDojoMasteryShootTiming = new SelectConfigOption("autodojomasteryshoottiming", 2, List.of("0.0s", "0.1s", "0.2s", "0.3s", "0.4s", "0.5s", "0.6s", "0.7s", "0.8s", "0.9s")).setParent(autoDojo);
     public static final BooleanConfigOption necronLadderNotification = new BooleanConfigOption("necronladdernotification", true);
     public static final BooleanConfigOption dungeonf7termui = new BooleanConfigOption("dungeonf7termui", false);
-    public static final SelectConfigOption dungeonf7termuibackground = new SelectConfigOption("dungeonf7termuibackground", 0, List.of("config.dungeonf7termuibackground.options.black", "config.dungeonf7termuibackground.options.blur", "config.dungeonf7termuibackground.options.off"));
-    public static final IntConfigOption dungeonf7termuibuttonsize = new IntConfigOption("dungeonf7termuibuttonsize", 24);
+    public static final SelectConfigOption dungeonf7termuibackground = new SelectConfigOption("dungeonf7termuibackground", 0, List.of("config.dungeonf7termuibackground.options.black", "config.dungeonf7termuibackground.options.blur", "config.dungeonf7termuibackground.options.off")).setParent(dungeonf7termui);
+    public static final IntConfigOption dungeonf7termuibuttonsize = new IntConfigOption("dungeonf7termuibuttonsize", 24).setParent(dungeonf7termui);
     public static final BooleanConfigOption dungeonf7autoterm = new BooleanConfigOption("dungeonf7autoterm", false);
     public static final BooleanConfigOption enablexsdccommandtip = new BooleanConfigOption("enablexsdccommandtip", true);
     public static final BooleanConfigOption enableircjointip = new BooleanConfigOption("enableircjointip", true);
@@ -152,7 +152,7 @@ public class ConfigManager {
     public static final BooleanConfigOption skyblockriftautodanceroom = new BooleanConfigOption("skyblockriftautodanceroom", false);
     public static final BooleanConfigOption mineshaftHelper = new BooleanConfigOption("mineshafthelper", true);
     public static final BooleanConfigOption galateashulker = new BooleanConfigOption("galateashulker", true);
-    public static final TimeDelayOption dungeonf7autotermclickdelay = new TimeDelayOption("dungeonf7autotermclickdelay", 270);
+    public static final TimeDelayOption dungeonf7autotermclickdelay = new TimeDelayOption("dungeonf7autotermclickdelay", 180).setParent(dungeonf7autoterm);
     public static final BooleanConfigOption rifttimegunhelper = new BooleanConfigOption("rifttimegunhelper", false);
     public static final BooleanConfigOption slayerTogether = new BooleanConfigOption("slayertogether", true);
     public static final BooleanConfigOption resurrectionItemTriggeredTitle = new BooleanConfigOption("resurrectionitemtriggeredtitle", true);
@@ -165,35 +165,35 @@ public class ConfigManager {
     public static final BooleanConfigOption gardenBonusPrompt = new BooleanConfigOption("gardenbonusprompt", true);
     public static final BooleanConfigOption gardenPestESP = new BooleanConfigOption("gardenpestesp", true);
     public static final BooleanConfigOption dianaHelper = new BooleanConfigOption("dianahelper", true);
-    public static final BooleanConfigOption mythologicalMobESP = new BooleanConfigOption("mythologicalmobesp", true);
-    public static final BooleanConfigOption dianaSphinxAnswer = new BooleanConfigOption("dianasphinxanswer", false);
-    public static final BooleanConfigOption dianaRareMobShare = new BooleanConfigOption("dianararemobshare", true);
-    public static final TimeDelayOption dianaShareDelay = new TimeDelayOption("dianasharedelay", 0);
-    public static final BooleanConfigOption dianaWarpSuggestion = new BooleanConfigOption("dianawarpsuggestion", false);
-    public static final BooleanConfigOption dianaWarpAuto = new BooleanConfigOption("dianawarpauto", false);
-    public static final BooleanConfigOption dianaWarpOnShare = new BooleanConfigOption("dianawarponshare", true);
-    public static final BooleanConfigOption dianaWarpHub = new BooleanConfigOption("dianawarphub", true);
-    public static final BooleanConfigOption dianaWarpCastle = new BooleanConfigOption("dianawarpcastle", false);
-    public static final BooleanConfigOption dianaWarpCrypt = new BooleanConfigOption("dianawarpcrypt", false);
-    public static final BooleanConfigOption dianaWarpDa = new BooleanConfigOption("dianawarpda", false);
-    public static final BooleanConfigOption dianaWarpWizard = new BooleanConfigOption("dianawarpwizard", false);
-    public static final BooleanConfigOption dianaWarpStonks = new BooleanConfigOption("dianawarpstonks", true);
+    public static final BooleanConfigOption mythologicalMobESP = new BooleanConfigOption("mythologicalmobesp", true).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaSphinxAnswer = new BooleanConfigOption("dianasphinxanswer", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaRareMobShare = new BooleanConfigOption("dianararemobshare", true).setParent(dianaHelper);
+    public static final TimeDelayOption dianaShareDelay = new TimeDelayOption("dianasharedelay", 0).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpSuggestion = new BooleanConfigOption("dianawarpsuggestion", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpAuto = new BooleanConfigOption("dianawarpauto", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpOnShare = new BooleanConfigOption("dianawarponshare", true).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpHub = new BooleanConfigOption("dianawarphub", true).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpCastle = new BooleanConfigOption("dianawarpcastle", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpCrypt = new BooleanConfigOption("dianawarpcrypt", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpDa = new BooleanConfigOption("dianawarpda", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpWizard = new BooleanConfigOption("dianawarpwizard", false).setParent(dianaHelper);
+    public static final BooleanConfigOption dianaWarpStonks = new BooleanConfigOption("dianawarpstonks", true).setParent(dianaHelper);
     public static final BooleanConfigOption fsGardenMoonFlowerMode = new BooleanConfigOption("fsgardenmoonflowermode", true).flagAsMacroFeature();
     public static final BooleanConfigOption fsGardenMoonFlowerModeKeepNightFarming = new BooleanConfigOption("fsgardenmoonflowermodekeepnightfarming", true).flagAsMacroFeature();
     public static final BooleanConfigOption hotspotrender = new BooleanConfigOption("hotspotrender", true);
     public static final BooleanConfigOption dungeonAutoCloseChest = new BooleanConfigOption("dungeonautoclosechest", false);
     public static final BooleanConfigOption dungeonPuzzleHelper = new BooleanConfigOption("dungeonpuzzlehelper", true);
     public static final BooleanConfigOption lotusAtollHelper = new BooleanConfigOption("lotusatollhelper", true);
-    public static final BooleanConfigOption lotusAtollAutofishKeepJump = new BooleanConfigOption("lotusatollautofishkeepjump", false);
-    public static final TimeDelayOption autofishDelayRetraction = new TimeDelayOption("autofishdelayretraction", 0);
+    public static final BooleanConfigOption lotusAtollAutofishKeepJump = new BooleanConfigOption("lotusatollautofishkeepjump", false).setParent(autoFish);
+    public static final TimeDelayOption autofishDelayRetraction = new TimeDelayOption("autofishdelayretraction", 0).setParent(autoFish);
     public static final BooleanConfigOption fishingBigFishRender = new BooleanConfigOption("fishingbigfishrender", true);
     public static final StringConfigOption fishingBigFishTip = new StringConfigOption("fishingbigfishtip", "&e一只肥大的鱼出现了!");
-    public static final BooleanConfigOption blivemodetab = new BooleanConfigOption("blivemodetab", false);
-    public static final BooleanConfigOption blivemodeentityname = new BooleanConfigOption("blivemodeentityname", false);
-    public static final BooleanConfigOption blivemodechat = new BooleanConfigOption("blivemodechat", false);
-    public static final BooleanConfigOption blivemodescoreboard = new BooleanConfigOption("blivemodescoreboard", false);
-    public static final BooleanConfigOption bliveboardcastdankumu = new BooleanConfigOption("bliveboardcastdankumu", false);
-    public static final BooleanConfigOption blivemodehideserverid = new BooleanConfigOption("blivemodehideserverid", false);
+    public static final BooleanConfigOption blivemodetab = new BooleanConfigOption("blivemodetab", false).setParent(blivelistener);
+    public static final BooleanConfigOption blivemodeentityname = new BooleanConfigOption("blivemodeentityname", false).setParent(blivelistener);
+    public static final BooleanConfigOption blivemodechat = new BooleanConfigOption("blivemodechat", false).setParent(blivelistener);
+    public static final BooleanConfigOption blivemodescoreboard = new BooleanConfigOption("blivemodescoreboard", false).setParent(blivelistener);
+    public static final BooleanConfigOption bliveboardcastdankumu = new BooleanConfigOption("bliveboardcastdankumu", false).setParent(blivelistener);
+    public static final BooleanConfigOption blivemodehideserverid = new BooleanConfigOption("blivemodehideserverid", false).setParent(blivelistener);
     public static final BooleanConfigOption carnivalAutoFruitDigger = new BooleanConfigOption("carnivalfruitdigger", false).flagAsMacroFeature();
     public static final BooleanConfigOption keepSprint = new BooleanConfigOption("sprint", true) {
         @Override
@@ -203,23 +203,24 @@ public class ConfigManager {
         }
     };
     public static final BooleanConfigOption crystalHollowHelper = new BooleanConfigOption("crystalhollowhelper", true);
-    public static final BooleanConfigOption crystalHollowScanBlue = new BooleanConfigOption("crystalhollows.scan.blue", true);
-    public static final BooleanConfigOption crystalHollowScanPurple = new BooleanConfigOption("crystalhollows.scan.purple", true);
-    public static final BooleanConfigOption crystalHollowScanYellow = new BooleanConfigOption("crystalhollows.scan.yellow", true);
-    public static final BooleanConfigOption crystalHollowScanOrange = new BooleanConfigOption("crystalhollows.scan.orange", true);
-    public static final BooleanConfigOption crystalHollowScanGreen = new BooleanConfigOption("crystalhollows.scan.green", true);
-    public static final BooleanConfigOption crystalHollowScanGoblinKing = new BooleanConfigOption("crystalhollows.scan.goblin_king", true);
-    public static final BooleanConfigOption crystalHollowScanDragonLair = new BooleanConfigOption("crystalhollows.scan.dragon_lair", true);
-    public static final BooleanConfigOption crystalHollowScanWormFishSpot = new BooleanConfigOption("crystalhollows.scan.worm_fish_spot", true);
-    public static final BooleanConfigOption crystalHollowScanCorleone = new BooleanConfigOption("crystalhollows.scan.corleone", true);
-    public static final BooleanConfigOption crystalHollowScanFairyGrotto = new BooleanConfigOption("crystalhollows.scan.fairy_grotto", true);
-    public static final BooleanConfigOption crystalHollowScanBear3 = new BooleanConfigOption("crystalhollows.scan.bear3", true);
-    public static final BooleanConfigOption crystalHollowHelperDebug = new BooleanConfigOption("crystalhollowhelperdebug", false);
-    public static final BooleanConfigOption crystalHollowDupServerTipper = new BooleanConfigOption("crystalhollowdupservertipper", true);
-    public static final BooleanConfigOption crystalHollowMetalDetector = new BooleanConfigOption("crystalhollowmetaldetector", true);
+    public static final BooleanConfigOption crystalHollowScanBlue = new BooleanConfigOption("crystalhollows.scan.blue", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanPurple = new BooleanConfigOption("crystalhollows.scan.purple", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanYellow = new BooleanConfigOption("crystalhollows.scan.yellow", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanOrange = new BooleanConfigOption("crystalhollows.scan.orange", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanGreen = new BooleanConfigOption("crystalhollows.scan.green", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanGoblinKing = new BooleanConfigOption("crystalhollows.scan.goblin_king", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanDragonLair = new BooleanConfigOption("crystalhollows.scan.dragon_lair", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanWormFishSpot = new BooleanConfigOption("crystalhollows.scan.worm_fish_spot", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanCorleone = new BooleanConfigOption("crystalhollows.scan.corleone", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanFairyGrotto = new BooleanConfigOption("crystalhollows.scan.fairy_grotto", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowScanBear3 = new BooleanConfigOption("crystalhollows.scan.bear3", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowHelperDebug = new BooleanConfigOption("crystalhollowhelperdebug", false).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowDupServerTipper = new BooleanConfigOption("crystalhollowdupservertipper", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowMetalDetector = new BooleanConfigOption("crystalhollowmetaldetector", true).setParent(crystalHollowHelper);
+    public static final BooleanConfigOption crystalHollowMapHudRender = new BooleanConfigOption("crystalhollowmaphudrender", true);
     public static final StringConfigOption mineshaftShareAnnounce = new StringConfigOption("mineshaftshareannounce", "");
     public static final BooleanConfigOption skyblockautobloodfiend = new BooleanConfigOption("skyblockautobloodfiend", false).flagAsMacroFeature();
-    public static final IntConfigOption skyblockautobloodfiendlowhealth = new IntConfigOption("skyblockautobloodfiendlowhealth", 5).flagAsMacroFeature();
+    public static final IntConfigOption skyblockautobloodfiendlowhealth = new IntConfigOption("skyblockautobloodfiendlowhealth", 5).<IntConfigOption>setParent(skyblockautobloodfiend).flagAsMacroFeature();
     public static final BooleanConfigOption crystalHollowHelperDisableThreadLimit = new BooleanConfigOption("crystalhollowhelperdisablethreadlimit", true) {
         @Override
         public void setValue(Boolean value) {
@@ -227,7 +228,7 @@ public class ConfigManager {
 
             ToolList.mc.schedule(() -> Objects.requireNonNull(AbstractListener.crystalHollowHelperListener).updateThreadLimit());
         }
-    };
+    }.setParent(crystalHollowHelper);
     public static final BooleanConfigOption dungeonf7InactiveTerminalRender = new BooleanConfigOption("skyblockdungeonf7inactiveterminaldisplay", true);
     public static final BooleanConfigOption genshinImpactHeatColdRender = new BooleanConfigOption("genshinimpactheatcoldrender", true);
     public static final BooleanConfigOption autoReconnect = new BooleanConfigOption("autoreconnect", true);
@@ -237,7 +238,7 @@ public class ConfigManager {
     public static final StringConfigOption ravengardQueueMessage = new StringConfigOption("ravengardqueuemessage", "列车即将跃迁, 请大家坐稳扶好!");
     public static final BooleanConfigOption dungeonKeyRender = new BooleanConfigOption("dungeonkeyrender", true);
     public static final BooleanConfigOption autoReel = new BooleanConfigOption("autoreel", false);
-    public static final BooleanConfigOption autoReelAutoAim = new BooleanConfigOption("autoreelautoaim", false);
+    public static final BooleanConfigOption autoReelAutoAim = new BooleanConfigOption("autoreelautoaim", false).setParent(autoReel);
     public static final BooleanConfigOption torrhusCanyonHelper = new BooleanConfigOption("torrhuscanyonhelper", true);
     public static final BooleanConfigOption safariBoardcastHotspot = new BooleanConfigOption("safariboardcasthotspot", true);
     public static final BooleanConfigOption safariBoardcastTradeNPC = new BooleanConfigOption("safariboardcasttradenpc", true);
@@ -245,13 +246,13 @@ public class ConfigManager {
     public static final BooleanConfigOption floorDroppingRender = new BooleanConfigOption("floordroppingrender", true);
     public static final BooleanConfigOption dungeonReviveItemCDRender = new BooleanConfigOption("dungeonreviveitemcdrender", true);
     public static final BooleanConfigOption dungeonMapHudRender = new BooleanConfigOption("dungeonmaphudrender", true);
-    public static final DoubleConfigOption dungeonMapHudBackgroundAlpha = new DoubleConfigOption("dungeonmaphudbackgroundalpha", 0.5);
-    public static final BooleanConfigOption dungeonMapHudShowName = new BooleanConfigOption("dungeonmaphudshowname", true);
-    public static final BooleanConfigOption dungeonMapXray = new BooleanConfigOption("dungeonmapxray", false);
-    public static final BooleanConfigOption dungeonScoreHud = new BooleanConfigOption("dungeonscorehud", true);
-    public static final BooleanConfigOption dungeonCryptsHud = new BooleanConfigOption("dungeoncryptshud", true);
-    public static final BooleanConfigOption dungeonDeathsHud = new BooleanConfigOption("dungeondeathshud", true);
-    public static final BooleanConfigOption dungeonSecretsHud = new BooleanConfigOption("dungeonsecretshud", true);
+    public static final DoubleConfigOption dungeonMapHudBackgroundAlpha = new DoubleConfigOption("dungeonmaphudbackgroundalpha", 0.5).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonMapHudShowName = new BooleanConfigOption("dungeonmaphudshowname", true).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonMapXray = new BooleanConfigOption("dungeonmapxray", false).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonScoreHud = new BooleanConfigOption("dungeonscorehud", true).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonCryptsHud = new BooleanConfigOption("dungeoncryptshud", true).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonDeathsHud = new BooleanConfigOption("dungeondeathshud", true).setParent(dungeonMapHudRender);
+    public static final BooleanConfigOption dungeonSecretsHud = new BooleanConfigOption("dungeonsecretshud", true).setParent(dungeonMapHudRender);
     public static final SelectConfigOption dungeonSecretWaypoint = new SelectConfigOption("dungeonsecretwaypoint", 3,
             List.of("config.dungeonsecretwaypoint.options.off", "config.dungeonsecretwaypoint.options.text",
                     "config.dungeonsecretwaypoint.options.esp", "config.dungeonsecretwaypoint.options.both"));
@@ -259,18 +260,19 @@ public class ConfigManager {
     public static final BooleanConfigOption dungeonCroesusHelper = new BooleanConfigOption("dungeoncroesushelper", true);
     public static final BooleanConfigOption dungeonDoorESP = new BooleanConfigOption("dungeondooresp", true);
     public static final BooleanConfigOption dungeonLeapMenu = new BooleanConfigOption("dungeonleapmenu", true);
-    public static final IntConfigOption dungeonLeapMenuButtonSize = new IntConfigOption("dungeonleapmenubuttonsize", 50);
-    public static final StringConfigOption dungeonLeapSlotPriority = new StringConfigOption("dungeonleapslotpriority", "");
+    public static final IntConfigOption dungeonLeapMenuButtonSize = new IntConfigOption("dungeonleapmenubuttonsize", 50).setParent(dungeonLeapMenu);
+    public static final StringConfigOption dungeonLeapSlotPriority = new StringConfigOption("dungeonleapslotpriority", "").setParent(dungeonLeapMenu);
     public static final BooleanConfigOption dungeonTipIfCleared = new BooleanConfigOption("dungeontipifcleared", false);
     public static final BooleanConfigOption dungeonTipIfAllSecretFound = new BooleanConfigOption("dungeontipifallsecretfound", false);
     public static final BooleanConfigOption isleVolcanoFinder =  new BooleanConfigOption("islevolcanofinder", true);
-    public static final BooleanConfigOption isleVolcanoFinderCataOnlyMode = new BooleanConfigOption("islevolcanofindercataonlymode", true);
-    public static final BooleanConfigOption isleDupServerTip = new BooleanConfigOption("isledupservertip", true);
+    public static final BooleanConfigOption isleVolcanoFinderCataOnlyMode = new BooleanConfigOption("islevolcanofindercataonlymode", true).setParent(isleVolcanoFinder);
+    public static final BooleanConfigOption isleDupServerTip = new BooleanConfigOption("isledupservertip", true).setParent(isleVolcanoFinder);
     public static final BooleanConfigOption miningCommissionEntityESP = new BooleanConfigOption("miningcommissionentityesp", true);
     public static final BooleanConfigOption fsTPToPest = new BooleanConfigOption("fstopopest", true);
     public static final BooleanConfigOption itemStarCountRender = new BooleanConfigOption("itemstarcountrender", false);
-    public static final SelectConfigOption itemStarCountRenderColor1 = new SelectConfigOption("itemstarcountrendercolor1", 14, Arrays.stream(ChatFormatting.values()).map(cf -> cf.toString() + cf.toString().replace("§", "&")).toList());
-    public static final SelectConfigOption itemStarCountRenderColor2 = new SelectConfigOption("itemstarcountrendercolor2", 12, Arrays.stream(ChatFormatting.values()).map(cf -> cf.toString() + cf.toString().replace("§", "&")).toList());
+    public static final List<String> COLOR_CODE_CONFIG_LIST = Arrays.stream(ChatFormatting.values()).map(cf -> cf.toString() + cf.toString().replace("§", "&")).toList();
+    public static final SelectConfigOption itemStarCountRenderColor1 = new SelectConfigOption("itemstarcountrendercolor1", 14, COLOR_CODE_CONFIG_LIST).setParent(itemStarCountRender);
+    public static final SelectConfigOption itemStarCountRenderColor2 = new SelectConfigOption("itemstarcountrendercolor2", 12, COLOR_CODE_CONFIG_LIST).setParent(itemStarCountRender);
     public static final BooleanConfigOption carnivalAutoShootZombie = new BooleanConfigOption("carnivalautoshootzombie", false).flagAsMacroFeature();
     public static final DoubleConfigOption carnivalAutoShootZombieOffset = new DoubleConfigOption("carnivalautoshootzombieoffset", 1.0).flagAsMacroFeature();
     public static final BooleanConfigOption endIslandDragonESPListener = new BooleanConfigOption("endislanddragonesplistener", true);
@@ -285,13 +287,13 @@ public class ConfigManager {
     public static final BooleanConfigOption f7DrawWitherDragonLightning = new BooleanConfigOption("f7drawwitherkinglightning", true);
     public static final BooleanConfigOption treeProgress = new BooleanConfigOption("treeprogress", true).addDependFeature(bossbar);
     public static final BooleanConfigOption f7ArrowAlignSolver = new BooleanConfigOption("f7arrowalignsolver", true);
-    public static final BooleanConfigOption f7ArrowAlignSolverBlockWrongClicks = new BooleanConfigOption("f7arrowalignsolverblockwrongclicks", true);
+    public static final BooleanConfigOption f7ArrowAlignSolverBlockWrongClicks = new BooleanConfigOption("f7arrowalignsolverblockwrongclicks", true).setParent(f7ArrowAlignSolver);
     public static final BooleanConfigOption f7SimonSaysSolver = new BooleanConfigOption("f7simonsayssolver", true);
-    public static final BooleanConfigOption f7SimonSaysSolverBlockWrongClicks = new BooleanConfigOption("f7simonsayssolverblockwrongclicks", true);
+    public static final BooleanConfigOption f7SimonSaysSolverBlockWrongClicks = new BooleanConfigOption("f7simonsayssolverblockwrongclicks", true).setParent(f7SimonSaysSolver);
     public static final BooleanConfigOption f7TerminalESPTracer = new BooleanConfigOption("f7terminalesptracer", true);
     public static final BooleanConfigOption customBossESPTracer = new BooleanConfigOption("custombossesptracer", true);
     public static final BooleanConfigOption starrailNotification = new BooleanConfigOption("starrailnotification", true);
-    public static final BooleanConfigOption starrailNotificationSound = new BooleanConfigOption("starrailnotificationsound", true);
+    public static final BooleanConfigOption starrailNotificationSound = new BooleanConfigOption("starrailnotificationsound", true).setParent(starrailNotification);
     public static final BooleanConfigOption fastCommandMenuSavePageState = new BooleanConfigOption("fastcommandmenusavepagestate", false);
     public static final IntConfigOption fastCommandMenuDefaultPage = new IntConfigOption("fastcommandmenudefaultpage", 0);
     public static final IntConfigOption fastCommandMenuButtonSize = new IntConfigOption("fastcommandmenubuttonsize", 50);
@@ -299,24 +301,24 @@ public class ConfigManager {
     public static final StringConfigOption customSettingEntityESP = new StringConfigOption("customsettingentityesp", "");
     public static final BooleanConfigOption f7AutoSwapEnderDragonInWitherKing = new BooleanConfigOption("f7autoswapenderdragoninwitherking", false);
     public static final BooleanConfigOption autoEvaluateFossils = new BooleanConfigOption("autoevaluatefossils", false);
-    public static final BooleanConfigOption autoEvaluateFossilsAutoRestart = new BooleanConfigOption("autoevaluatefossilsautorestart", false);
+    public static final BooleanConfigOption autoEvaluateFossilsAutoRestart = new BooleanConfigOption("autoevaluatefossilsautorestart", false).setParent(autoEvaluateFossils);
     public static final BooleanConfigOption pinglessMining = new BooleanConfigOption("pinglessmining", false);
     public static final BooleanConfigOption dynamicSpot = new BooleanConfigOption("dynamicspot", false);
-    public static final BooleanConfigOption dynamicSpotReplaceTabList = new BooleanConfigOption("dynamicspotreplacetablist", false);
+    public static final BooleanConfigOption dynamicSpotReplaceTabList = new BooleanConfigOption("dynamicspotreplacetablist", false).setParent(dynamicSpot);
     public static final BooleanConfigOption dungeonautogfs = new BooleanConfigOption("dungeonautogfs", false);
-    public static final BooleanConfigOption dungeonautogfsleap = new BooleanConfigOption("dungeonautogfsleap", false);
-    public static final BooleanConfigOption dungeonautogfstnt = new BooleanConfigOption("dungeonautogfstnt", false);
-    public static final BooleanConfigOption dungeonautogfsdecoy = new BooleanConfigOption("dungeonautogfsdecoy", false);
-    public static final BooleanConfigOption dungeonautogfsenderpearl = new BooleanConfigOption("dungeonautogfsenderpearl", false);
-    public static final ColorConfigOption dungeonf7termuichoosecolorbuttoncolor = new ColorConfigOption("dungeonf7termuichoosecolorbuttoncolor", 0x00FF00);
-    public static final ColorConfigOption dungeonf7termuistartwithbuttoncolor = new ColorConfigOption("dungeonf7termuistartwithbuttoncolor", 0x00FF00);
-    public static final ColorConfigOption dungeonf7termuionoffbuttoncolor = new ColorConfigOption("dungeonf7termuionoffbuttoncolor", new Color(255, 20, 0).getRGB());
-    public static final IntConfigOption dungeonf7termuichangecolorbuttonlight = new IntConfigOption("dungeonf7termuichangecolorbuttonlight", 255);
-    public static final ColorConfigOption dungeonf7termuimelodyflagcolor = new ColorConfigOption("dungeonf7termuimelodyflagcolor", 0x00FF00);
-    public static final ColorConfigOption dungeonf7termuimelodybuttoncolor = new ColorConfigOption("dungeonf7termuimelodybuttoncolor", 0x00FF00);
-    public static final ColorConfigOption dungeonf7termuiclickorderfirstbuttoncolor = new ColorConfigOption("dungeonf7termuiclickorderfirstbuttoncolor", 0x00FF00);
-    public static final ColorConfigOption dungeonf7termuiclickordersecondbuttoncolor = new ColorConfigOption("dungeonf7termuiclickordersecondbuttoncolor", 0xFFFF00);
-    public static final ColorConfigOption dungeonf7termuiclickorderthirdbuttoncolor = new ColorConfigOption("dungeonf7termuiclickorderthirdbuttoncolor", 0xFF0000);
+    public static final BooleanConfigOption dungeonautogfsleap = new BooleanConfigOption("dungeonautogfsleap", false).setParent(dungeonautogfs);
+    public static final BooleanConfigOption dungeonautogfstnt = new BooleanConfigOption("dungeonautogfstnt", false).setParent(dungeonautogfs);
+    public static final BooleanConfigOption dungeonautogfsdecoy = new BooleanConfigOption("dungeonautogfsdecoy", false).setParent(dungeonautogfs);
+    public static final BooleanConfigOption dungeonautogfsenderpearl = new BooleanConfigOption("dungeonautogfsenderpearl", false).setParent(dungeonautogfs);
+    public static final ColorConfigOption dungeonf7termuichoosecolorbuttoncolor = new ColorConfigOption("dungeonf7termuichoosecolorbuttoncolor", 0x00FF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuistartwithbuttoncolor = new ColorConfigOption("dungeonf7termuistartwithbuttoncolor", 0x00FF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuionoffbuttoncolor = new ColorConfigOption("dungeonf7termuionoffbuttoncolor", new Color(255, 20, 0).getRGB()).setParent(dungeonf7termui);
+    public static final IntConfigOption dungeonf7termuichangecolorbuttonlight = new IntConfigOption("dungeonf7termuichangecolorbuttonlight", 255).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuimelodyflagcolor = new ColorConfigOption("dungeonf7termuimelodyflagcolor", 0x00FF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuimelodybuttoncolor = new ColorConfigOption("dungeonf7termuimelodybuttoncolor", 0x00FF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuiclickorderfirstbuttoncolor = new ColorConfigOption("dungeonf7termuiclickorderfirstbuttoncolor", 0x00FF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuiclickordersecondbuttoncolor = new ColorConfigOption("dungeonf7termuiclickordersecondbuttoncolor", 0xFFFF00).setParent(dungeonf7termui);
+    public static final ColorConfigOption dungeonf7termuiclickorderthirdbuttoncolor = new ColorConfigOption("dungeonf7termuiclickorderthirdbuttoncolor", 0xFF0000).setParent(dungeonf7termui);
     public static final BooleanConfigOption dungeonautoswitchbackitem = new BooleanConfigOption("dungeonautoswitchbackitem", false);
     public static final BooleanConfigOption preventShortbowDrawing = new BooleanConfigOption("preventshortbowdrawing", true);
     public static final IntConfigOption mineshaftEnterLoadout = new IntConfigOption("mineshaftenterloadout", 0);
@@ -349,26 +351,26 @@ public class ConfigManager {
     public static final BooleanConfigOption gardenPlotsCloseScreen = new BooleanConfigOption("gardenplotsclosescreen", true);
     public static final BooleanConfigOption auctionBazaarSearch = new BooleanConfigOption("auctionbazaarsearch", true);
     public static final BooleanConfigOption signNumberInput = new BooleanConfigOption("signnumberinput", true);
-    public static final BooleanConfigOption statusBarsShowHealthMax = new BooleanConfigOption("statusbarsshowhealthmax", true);
-    public static final BooleanConfigOption statusBarsShowManaMax = new BooleanConfigOption("statusbarsshowmanamax", true);
+    public static final BooleanConfigOption statusBarsShowHealthMax = new BooleanConfigOption("statusbarsshowhealthmax", true).setParent(statusBars);
+    public static final BooleanConfigOption statusBarsShowManaMax = new BooleanConfigOption("statusbarsshowmanamax", true).setParent(statusBars);
     private static final List<String> STATUS_BAR_ICON_OPTIONS = List.of(
             "config.statusbaricon.options.off",
             "config.statusbaricon.options.left",
             "config.statusbaricon.options.right");
-    public static final SelectConfigOption statusBarHealthIcon = new SelectConfigOption("statusbarhealthicon", 1, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarManaIcon = new SelectConfigOption("statusbarmanaicon", 2, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarDefenseIcon = new SelectConfigOption("statusbardefenseicon", 1, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarExperienceIcon = new SelectConfigOption("statusbarexperienceicon", 1, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarSpeedIcon = new SelectConfigOption("statusbarspeedicon", 1, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarAirIcon = new SelectConfigOption("statusbarairicon", 1, STATUS_BAR_ICON_OPTIONS);
-    public static final SelectConfigOption statusBarVitalityIcon = new SelectConfigOption("statusbarvitalityicon", 1, STATUS_BAR_ICON_OPTIONS);
+    public static final SelectConfigOption statusBarHealthIcon = new SelectConfigOption("statusbarhealthicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarManaIcon = new SelectConfigOption("statusbarmanaicon", 2, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarDefenseIcon = new SelectConfigOption("statusbardefenseicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarExperienceIcon = new SelectConfigOption("statusbarexperienceicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarSpeedIcon = new SelectConfigOption("statusbarspeedicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarAirIcon = new SelectConfigOption("statusbarairicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
+    public static final SelectConfigOption statusBarVitalityIcon = new SelectConfigOption("statusbarvitalityicon", 1, STATUS_BAR_ICON_OPTIONS).setParent(statusBars);
     public static final BooleanConfigOption quiverHUD = new BooleanConfigOption("quiverhud", true);
-    public static final BooleanConfigOption quiverHUDShowIcon = new BooleanConfigOption("quiverhudshowicon", true);
+    public static final BooleanConfigOption quiverHUDShowIcon = new BooleanConfigOption("quiverhudshowicon", true).setParent(quiverHUD);
     private static final List<String> QUIVER_WHEN_OPTIONS = List.of(
             "config.quiverhudwhen.options.always",
             "config.quiverhudwhen.options.bowinventory",
             "config.quiverhudwhen.options.bowhand");
-    public static final SelectConfigOption quiverHUDWhen = new SelectConfigOption("quiverhudwhen", 2, QUIVER_WHEN_OPTIONS);
+    public static final SelectConfigOption quiverHUDWhen = new SelectConfigOption("quiverhudwhen", 2, QUIVER_WHEN_OPTIONS).setParent(quiverHUD);
     public static final BooleanConfigOption deployableExpiredTitle = new BooleanConfigOption("deployableexpiredtitle", true);
     public static final BooleanConfigOption pickaxeAbilityHUD = new BooleanConfigOption("pickaxeabilityhud", false);
     public static final BooleanConfigOption miningTabHUD = new BooleanConfigOption("miningtabhud", false);
@@ -378,11 +380,11 @@ public class ConfigManager {
     public static final BooleanConfigOption noHurtcam = new BooleanConfigOption("nohurtcam", false);
     public static final BooleanConfigOption slayerBossESP = new BooleanConfigOption("slayerbossesp", true);
     public static final BooleanConfigOption blockOverlay = new BooleanConfigOption("blockoverlay", false);
-    public static final ColorConfigOption blockOverlayColor = new ColorConfigOption("blockoverlaycolor", 0xFFFFFFFF);
-    public static final BooleanConfigOption blockOverlayRainbowMode = new BooleanConfigOption("blockoverlayrainbowmode", false);
-    public static final DoubleConfigOption blockOverlayRainbowModeSpeed = new DoubleConfigOption("blockoverlayrainbowmodespeed", 1d);
-    public static final BooleanConfigOption blockOverlayAllowInAdvantureMode = new BooleanConfigOption("blockoverlayallowinadvanturemode", false);
-    public static final DoubleConfigOption blockOverlayAlpha = new DoubleConfigOption("blockoverlayalpha", 0.33);
+    public static final ColorConfigOption blockOverlayColor = new ColorConfigOption("blockoverlaycolor", 0xFFFFFFFF).setParent(blockOverlay);
+    public static final BooleanConfigOption blockOverlayRainbowMode = new BooleanConfigOption("blockoverlayrainbowmode", false).setParent(blockOverlay);
+    public static final DoubleConfigOption blockOverlayRainbowModeSpeed = new DoubleConfigOption("blockoverlayrainbowmodespeed", 1d).setParent(blockOverlay);
+    public static final BooleanConfigOption blockOverlayAllowInAdvantureMode = new BooleanConfigOption("blockoverlayallowinadvanturemode", false).setParent(blockOverlay);
+    public static final DoubleConfigOption blockOverlayAlpha = new DoubleConfigOption("blockoverlayalpha", 0.33).setParent(blockOverlay);
     public static final ColorConfigOption etherwarpCanWarpPreviewColor = new ColorConfigOption("etherwarpcanwarppreviewcolor", 0x00FF00);
     public static final ColorConfigOption etherwarpCannotWarpPreviewColor = new ColorConfigOption("etherwarpcannotwarppreviewcolor", 0xFF0000);
     public static final DoubleConfigOption etherwarpCanWarpPreviewColorAlpha = new DoubleConfigOption("etherwarpcanwarppreviewcoloralpha", 1d);
@@ -395,14 +397,16 @@ public class ConfigManager {
     public static final BooleanConfigOption dungeonUseReadyScreen = new BooleanConfigOption("dungeonusereadyscreen", false);
     public static final BooleanConfigOption kuudraUseReadyScreen = new BooleanConfigOption("kuudrausereadyscreen", false);
     public static final BooleanConfigOption partyWarpUseReadyScreen = new BooleanConfigOption("partywarpusereadyscreen", false);
-    public static final BooleanConfigOption autoFishAutoFlay = new BooleanConfigOption("autofishautoflay", false).flagAsMacroFeature();
-    public static final IntConfigOption autoFishAutoFlayMinUse = new IntConfigOption("autofishautoflayminuse", 1).flagAsMacroFeature();
-    public static final IntConfigOption autoFishAutoFlayMaxUse = new IntConfigOption("autofishautoflaymaxuse", 1).flagAsMacroFeature();
+    public static final BooleanConfigOption autoFishAutoFlay = new BooleanConfigOption("autofishautoflay", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final IntConfigOption autoFishAutoFlayMinUse = new IntConfigOption("autofishautoflayminuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final IntConfigOption autoFishAutoFlayMaxUse = new IntConfigOption("autofishautoflaymaxuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFish);
     public static final BooleanConfigOption antiWormFishingBomber = new BooleanConfigOption("antiwormfishingbomber", false);
     public static final BooleanConfigOption customDamageEffect = new BooleanConfigOption("customdamageeffect", false);
-    public static final BooleanConfigOption customDamageEffectCompact = new BooleanConfigOption("customdamageeffectcompact", false);
-    public static final BooleanConfigOption customDamageEffectCompactAll = new BooleanConfigOption("customdamageeffectcompactall", false);
-    public static final IntConfigOption customDamageEffectCount = new IntConfigOption("customdamageeffectcount", 100);
+    public static final BooleanConfigOption customDamageEffectCompact = new BooleanConfigOption("customdamageeffectcompact", false).setParent(customDamageEffect);
+    public static final BooleanConfigOption customDamageEffectCompactAll = new BooleanConfigOption("customdamageeffectcompactall", false).setParent(customDamageEffect);
+    public static final BooleanConfigOption customDamageEffectDontPopText = new BooleanConfigOption("customdamageeffectdontpoptext", false).setParent(customDamageEffect);
+    public static final IntConfigOption customDamageEffectCount = new IntConfigOption("customdamageeffectcount", 100).setParent(customDamageEffect);
+    public static final BooleanConfigOption isleRescueMissionTracker = new BooleanConfigOption("islerescuemissiontracker", true);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
     public static final StringConfigOption dungeonf7msgbotsimonsaysstart = new StringConfigOption("dungeonf7msgbotsimonsaysstart", "Simon Says开始咯!");
@@ -465,7 +469,7 @@ public class ConfigManager {
     };
 
     public static final BooleanConfigOption macroReplay = new BooleanConfigOption("macroreplay", true);
-    public static final BooleanConfigOption macroReplaySelfCleaning = new BooleanConfigOption("macroreplayselfcleaning", true);
+    public static final BooleanConfigOption macroReplaySelfCleaning = new BooleanConfigOption("macroreplayselfcleaning", true).setParent(macroReplay);
 
     public static final BooleanConfigOption chatbutton = new BooleanConfigOption("chatbutton", false).setRequiredMod(new ConfigOption.ModDepends("chatpatches", "alpha.8", "https://modrinth.com/mod/chatpatches"));
 
@@ -477,7 +481,7 @@ public class ConfigManager {
     public static final BooleanConfigOption enablemusicplayersoundeffect = new BooleanConfigOption("enablemusicplayersoundeffect", false);
 
     public static final BooleanConfigOption autoHypeTrain = new BooleanConfigOption("autolobbytrain", true);
-    public static final BooleanConfigOption autoHypeTrainManbaOut = new BooleanConfigOption("autolobbytrainplaysoundaftercrash", true);
+    public static final BooleanConfigOption autoHypeTrainManbaOut = new BooleanConfigOption("autolobbytrainplaysoundaftercrash", true).setParent(autoHypeTrain);
 
     public static final Function<String, Runnable> openChat = (msg) -> () -> ToolList.mc.setScreenAndShow(new ChatScreen(msg, false, true));
     public static final Runnable openControl = () -> ToolList.mc.setScreenAndShow(new KeyBindsScreen(ToolList.mc.gui.screen(), ToolList.mc.options));
@@ -553,14 +557,14 @@ public class ConfigManager {
                     crystalHollowScanGoblinKing, crystalHollowScanDragonLair, crystalHollowScanWormFishSpot,
                     crystalHollowScanCorleone, crystalHollowScanFairyGrotto, crystalHollowScanBear3,
                     crystalHollowHelperDebug, crystalHollowDupServerTipper, crystalHollowHelperDisableThreadLimit,
-                    crystalHollowWaypoint, crystalHollowMetalDetector, crystalHollowJungleTempleClipWaypoint, antiWormFishingBomber,
+                    crystalHollowWaypoint, crystalHollowMapHudRender, crystalHollowMetalDetector, crystalHollowJungleTempleClipWaypoint, antiWormFishingBomber,
                     genshinImpactHeatColdRender, miningCommissionEntityESP, autoEvaluateFossils,
                     autoEvaluateFossilsAutoRestart, pinglessMining, miningAbilitiesAvaliableTitle, miningTabHUD, pickaxeAbilityHUD)),
             Map.entry("combat", List.of(
                     slayerTogether,
                     isleVolcanoFinder, isleVolcanoFinderCataOnlyMode, isleDupServerTip,
                     endIslandDragonESPListener, endermanSlayerBeaconESP, endermanSlayerEyeESP,
-                    blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP, wolfSlayerSolver
+                    blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP, wolfSlayerSolver, isleRescueMissionTracker
             )),
             Map.entry("foraging", List.of(galateashulker, treeProgress, autoReel, autoReelAutoAim, torrhusCanyonHelper, safariBoardcastHotspot, safariBoardcastTradeNPC, safariRenderTargetESP, floorDroppingRender)),
             Map.entry("farming", List.of(openFsCommandAction, openFsKeyBind, hubratesp, gardenPestESP, autoSprayonator, autoChangeLo, halfAutoKillPests, gardenTrapPrompt, gardenBonusPrompt, fsGardenMoonFlowerMode, fsGardenMoonFlowerModeKeepNightFarming, fsTPToPest, gardenPlots, gardenPlotsCloseScreen)),
@@ -612,7 +616,7 @@ public class ConfigManager {
                     handSwingSpeedMultiplier,
                     itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
                     quickNav, openQuickNavConfig, equipmentDisplay,
-                    betterStorage, customDamageEffect, customDamageEffectCompact, customDamageEffectCompactAll, customDamageEffectCount,
+                    betterStorage, customDamageEffect, customDamageEffectCompact, customDamageEffectCompactAll, customDamageEffectDontPopText, customDamageEffectCount,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,
                     statusBarHealthIcon, statusBarManaIcon, statusBarDefenseIcon,
                     statusBarExperienceIcon, statusBarSpeedIcon, statusBarAirIcon, statusBarVitalityIcon,

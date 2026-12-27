@@ -33,6 +33,7 @@ public abstract class XSDHUD implements HudElement {
     public static final MusicLyricDisplay musicLyricDisplay = new MusicLyricDisplay();
     public static final DungeonReviveItemCD dungeonReviveItemCD = new DungeonReviveItemCD();
     public static final DungeonMapHUD dungeonMapHUD = new DungeonMapHUD();
+    public static final CrystalHollowMapHUD crystalHollowMapHUD = new CrystalHollowMapHUD();
     public static final DungeonHUD.ScoreHUD dungeonScoreHUD = new DungeonHUD.ScoreHUD();
     public static final DungeonHUD.CryptsHUD dungeonCryptsHUD = new DungeonHUD.CryptsHUD();
     public static final DungeonHUD.DeathsHUD dungeonDeathsHUD = new DungeonHUD.DeathsHUD();

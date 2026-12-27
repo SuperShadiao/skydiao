@@ -355,14 +355,38 @@ public class ConfigScreen extends Screen {
             configList.updateSize(ConfigScreen.this.width, ConfigScreen.this.layout);
         }
 
+        @FunctionalInterface
+        public interface ConfigEntryAdder {
+            void accept(ConfigOption<?> configOption, int tier, int indexInTier);
+        }
+
         public class ConfigList extends ContainerObjectSelectionList<AbstractConfigEntry> {
 
             public final ConfigTab tab;
 
             public ConfigList(ConfigTab tab) {
                 super(Minecraft.getInstance(), ConfigScreen.this.width, ConfigScreen.this.layout.getContentHeight(), ConfigScreen.this.layout.getHeaderHeight(), 20);
+                List<ConfigOption<?>> alreadyAdded = new ArrayList<>();
+
+                ConfigEntryAdder entryAdder = new ConfigEntryAdder() {
+                    @Override
+                    public void accept(ConfigOption<?> configOption, int tier, int indexInTier) {
+                        AbstractConfigEntry entry = configOption instanceof ColorConfigOption colorConfigOption ? new ColorConfigEntry(colorConfigOption, tab, tier, indexInTier) : new ConfigEntry(configOption, tab, tier, indexInTier);
+                        addEntry(entry);
+                        alreadyAdded.add(configOption);
+
+                        int index = 0;
+                        for (ConfigOption<?> children : configOption.getChildrens()) {
+                            accept(children, tier + 1, index);
+                            index++;
+                        }
+                    }
+                };
+
                 for (ConfigOption<?> configOption : configOptions) {
-                    addEntry(configOption instanceof ColorConfigOption colorConfigOption ? new ColorConfigEntry(colorConfigOption, tab) : new ConfigEntry(configOption, tab));
+                    if(!alreadyAdded.contains(configOption)) {
+                        entryAdder.accept(configOption, 0, 0);
+                    }
                 }
                 this.tab = tab;
             }
@@ -379,9 +403,15 @@ public class ConfigScreen extends Screen {
                 protected final Button keybindButton;
                 protected final LockIconButton lockIconButton;
                 protected final ConfigTab tab;
-                public ConfigEntry(ConfigOption<?> option, ConfigTab tab) {
+
+                protected final int tier;
+                protected final int indexInTier;
+
+                public ConfigEntry(ConfigOption<?> option, ConfigTab tab, int tier, int indexInTier) {
                     this.option = option;
                     this.tab = tab;
+                    this.tier = tier;
+                    this.indexInTier = indexInTier;
                     this.widget = switch(option) {
                         case BooleanConfigOption boolOption -> Button.builder(
                                 Component.literal(boolOption.getI18nValue()),
@@ -493,7 +523,13 @@ public class ConfigScreen extends Screen {
                 public void extractContent(GuiGraphicsExtractor guiGraphics, int left, int top, boolean bl, float f) {
                     String name = option.getI18nName();
                     // guiGraphics.drawString(Minecraft.getInstance().font, name, getContentX() - 5, getContentY() + 5, 0xFFFFFFFF);
-                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX(), getContentX(), getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+
+                    if(tier > 0) {
+                        guiGraphics.fill(getContentX() + 1 + (tier - 1) * 10, getContentY() - (indexInTier == 0 ? 2 : 9), getContentX() + 4 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                        guiGraphics.fill(getContentX() + 4 + (tier - 1) * 10, getContentY() + 8, getContentX() + 8 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                    }
+
                     widget.setX(getContentRight() - widget.getWidth() + 5);
                     widget.setY(getContentY());
                     widget.extractRenderState(guiGraphics, left, top, f);
@@ -555,8 +591,8 @@ public class ConfigScreen extends Screen {
                 private final XSDSliderButton b;
                 protected final Button resetConfigButton;
                 private Color color;
-                public ColorConfigEntry(ColorConfigOption colorOption, ConfigTab tab) {
-                    super(colorOption, tab);
+                public ColorConfigEntry(ColorConfigOption colorOption, ConfigTab tab, int tier, int indexInTier) {
+                    super(colorOption, tab, tier, indexInTier);
 
                     color = new Color(colorOption.getValue());
                     DoubleSupplier rSupplier = () -> color.getRed() / 255d;
@@ -622,7 +658,13 @@ public class ConfigScreen extends Screen {
                 public void extractContent(GuiGraphicsExtractor guiGraphics, int left, int top, boolean bl, float f) {
                     String name = option.getI18nName();
                     // guiGraphics.drawString(Minecraft.getInstance().font, name, getContentX() - 5, getContentY() + 5, 0xFFFFFFFF);
-                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX(), getContentX(), getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+
+                    if(tier > 0) {
+                        guiGraphics.fill(getContentX() + 1 + (tier - 1) * 10, getContentY() - (indexInTier == 0 ? 2 : 9), getContentX() + 4 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                        guiGraphics.fill(getContentX() + 4 + (tier - 1) * 10, getContentY() + 8, getContentX() + 8 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                    }
+
                     r.setX(getContentRight() - r.getWidth() + 5 - 33 - 33);
                     r.setY(getContentY());
                     r.extractRenderState(guiGraphics, left, top, f);

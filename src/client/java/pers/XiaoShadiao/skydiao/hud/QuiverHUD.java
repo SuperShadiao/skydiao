@@ -46,7 +46,7 @@ public class QuiverHUD extends XSDHUD {
 
         if (ConfigManager.quiverHUDShowIcon.getValue()) {
             ItemStack icon = QuiverTracker.getArrowIcon();
-            context.item(mc.player, icon, x, y, 0);
+            context.fakeItem(icon, x, y, 0);
             textX = x + 18;
         }
 

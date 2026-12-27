@@ -21,7 +21,17 @@ public class MixinScoreboardRender {
     private static MutableComponent format(Team team, Component component, Operation<MutableComponent> original2) {
         MutableComponent call = original2.call(team, component);
 
-        if(!ConfigManager.blivemodehideserverid.getValue()) return call;
+        // 固定顺序：先隐藏服务器号、后打敏感词标记，否则标记会被重建的 PlainTextContents 丢掉
+        if(ConfigManager.blivemodehideserverid.getValue()) {
+            call = skydiao$hideServerId(call);
+        }
+        if(ConfigManager.blivemodescoreboard.getValue()) {
+            call = ComponentHelper.wrapAsSensitive(call, true, true).copy();
+        }
+        return call;
+    }
+
+    private static MutableComponent skydiao$hideServerId(MutableComponent call) {
         if(call.getSiblings().size() != 3 || call.getContents() != PlainTextContents.EMPTY) return call;
 
         MutableComponent empty = Component.empty();
@@ -76,15 +86,6 @@ public class MixinScoreboardRender {
         }
 
         return empty;
-    }
-
-    @WrapMethod(method = "formatNameForTeam")
-    private static MutableComponent sensitive(Team team, Component component, Operation<MutableComponent> original2) {
-        MutableComponent call = original2.call(team, component);
-
-        if(!ConfigManager.blivemodescoreboard.getValue()) return call;
-
-        return ComponentHelper.wrapAsSensitive(call, true, true).copy();
     }
 
 }

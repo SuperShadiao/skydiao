@@ -869,15 +869,15 @@
     },
     "blivemodetab": {
       "configname": "§eB站主播模式TAB审查",
-      "description": "§e对TAB栏进行敏感词审查 (可疑词汇会被移除, 你可能因此丢失某些信息)"
+      "description": "§e对TAB栏进行敏感词审查 (可疑词汇会在渲染时被移除, 你可能因此丢失某些信息)"
     },
     "blivemodechat": {
       "configname": "§eB站主播模式聊天审查",
-      "description": "§e对聊天栏内容进行敏感词审查 (可疑词汇会被移除, 你可能因此丢失某些信息)"
+      "description": "§e对聊天栏内容进行敏感词审查 (可疑词汇会在渲染时被移除, 但是你可以通过Chatpatches等Mod复制聊天消息以获取原内容)"
     },
     "blivemodeentityname": {
       "configname": "§eB站主播模式实体名称审查",
-      "description": "§e对实体名称进行敏感词审查 (可疑词汇会被移除, 你可能因此丢失某些信息)"
+      "description": "§e对实体名称进行敏感词审查 (可疑词汇会在渲染时被移除, 你可能因此丢失某些信息)"
     },
     "blivemodehideserverid": {
       "configname": "§eB站主播模式隐藏服务器ID",
@@ -1654,6 +1654,10 @@
       "configname": "§e水晶矿洞Waypoint",
       "description": "§e显示水晶矿洞的各种特殊结构的Waypoint"
     },
+    "crystalhollowmaphudrender": {
+      "configname": "§e水晶矿洞地图HUD",
+      "description": "§e在屏幕上渲染水晶矿洞地图, 显示已扫描到的结构位置和玩家朝向"
+    },
     "itemrarityrender": {
       "configname": "§e物品稀有度渲染",
       "description": "§e在物品的背景处按照稀有度渲染颜色"
@@ -1964,15 +1968,23 @@
     },
     "customdamageeffectcompact": {
       "configname": "§e自定义伤害合并显示",
-      "description": "§e开启后, 多段伤害将会合并累积为一个数字, 防止数值数量过多造成占屏和卡顿 (不同类型的伤害不会合并)"
+      "description": "§e开启后, 多段伤害将会合并累积为一个数字, 防止数值数量过多造成占屏和卡顿 (不同类型的伤害不会合并) (由于局限性, 自己受到的伤害可能也会被合并)"
     },
     "customdamageeffectcompactall": {
       "configname": "§e自定义伤害合并所有显示",
-      "description": "§e开启后, 所有伤害类型 (暴击与非暴击, 火焰附加, 雷击伤害, 中毒伤害等附加伤害) 都会被合并到一起"
+      "description": "§e开启后, 所有伤害类型 (暴击与非暴击, 火焰附加, 雷击伤害, 中毒伤害等附加伤害) 都会被合并到一起 (由于局限性, 自己受到的伤害可能也会被合并)"
     },
     "customdamageeffectcount": {
       "configname": "§e自定义伤害数量上限",
       "description": "§e限制伤害显示数量上限, 当超过上限时, 旧的伤害数值显示将被移除, 防止数量过多造成占屏和卡顿"
+    },
+    "customdamageeffectdontpoptext": {
+      "configname": "§e自定义伤害不弹出文本",
+      "description": "§e开启后, 一些特殊伤害将不会弹出对应文本, 例如造成真伤时的\"真伤\"文本"
+    },
+    "islerescuemissiontracker": {
+      "configname": "§e地狱救援任务跟踪",
+      "description": "§e开启后会为你标注地狱救援任务的去向/路径点, 方便快速完成"
     },
 
     "about1": "§e小沙雕的QQ: 3381949033",

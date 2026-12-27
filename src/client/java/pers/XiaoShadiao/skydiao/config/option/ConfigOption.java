@@ -2,6 +2,9 @@ package pers.XiaoShadiao.skydiao.config.option;
 
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 
 import static pers.XiaoShadiao.skydiao.utils.i18n.CrowdinI18nManager.translate;
@@ -17,10 +20,31 @@ public class ConfigOption<T> {
     protected T value;
     private boolean locked;
 
+    private ConfigOption<?> parent;
+    private final List<ConfigOption<?>> childrens = new ArrayList<>();
+    private final List<ConfigOption<?>> unmodifiableChildrens = Collections.unmodifiableList(childrens);
+
     public ConfigOption(String name, T defaultValue) {
         this.name = name;
         this.defaultValue = defaultValue;
         this.value = defaultValue;
+    }
+
+    public <S> S setParent(ConfigOption<?> parent) {
+        if(this.parent != null) {
+            throw new IllegalArgumentException("ConfigOption " + name + " already has a parent");
+        }
+        this.parent = parent;
+        parent.childrens.add(this);
+        return cast(this);
+    }
+
+    public List<ConfigOption<?>> getChildrens() {
+        return unmodifiableChildrens;
+    }
+
+    public ConfigOption<?> getParent() {
+        return parent;
     }
 
     public void reset() {

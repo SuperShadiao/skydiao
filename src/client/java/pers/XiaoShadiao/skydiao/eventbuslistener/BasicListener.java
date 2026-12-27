@@ -236,7 +236,7 @@ public class BasicListener extends AbstractListener {
                         File target = new File(mc.getResourcePackDirectory().toFile(), fileName);
                         ToolList.printChatMessage(Component.literal("§a[小沙雕] §eHypixel官材: " + packet2.url()));
                         if(oldTarget.isFile() || disableHashCheck || !target.isFile() || !hashFunction.hashBytes(FileUtils.readFileToByteArray(target)).equals(hashCode)) {
-                            XSDHUD.bigTitle.updateTitleMsg("§e正在获取Hypixel官材...如果长时间未完成, 请检查网络", 120000);
+                            XSDHUD.bigTitle.updateTitleMsg("§e正在获取Hypixel官材...如果长时间未完成, 请检查网络", 30000);
                             // InputStream source = ToolList.getInstance().makeReqToURL(packet2.url());
                             // URLFetchProcess process = new URLFetchProcess(source).addToTitle();
                             // FileUtils.copyInputStreamToFile(process, temp);
@@ -291,29 +291,27 @@ public class BasicListener extends AbstractListener {
                         errorLines.add("如果提示文件已被占用, 则当前官方材质包已发生更新, 请前往材质包选择页面卸载材质包后重新进入Skyblock, 并在弹出消息后重新安装材质包!");
                         logger.catching(e);
                     }
-                    try {
-                        File temp = File.createTempFile("pack2", ".zip");
-                        File target = new File(mc.getResourcePackDirectory().toFile(), "SkyBlock Legacy.zip");
-                        // InputStream source = ToolList.getInstance().makeReqToURL("https://xiaoshadiao.club/3rd_lib/pack/SkyBlockLegacy.zip");
-                        // URLFetchProcess process = new URLFetchProcess(source).addToTitle();
-                        // FileUtils.copyInputStreamToFile(process, temp);
-                        MultiThreadDownloader.download("https://xiaoshadiao.club/3rd_lib/pack/SkyBlockLegacy.zip", temp).addToTitle().waitOrThrowExceptionIfFailed();
-                        if(!FileUtils.contentEquals(temp, target)) {
-                            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                            XSDHUD.bigTitle.updateTitleMsg("§eLegacy (原版) 材质包获取成功, 请前往材质包页面查看", 3000);
-                        }
-                    } catch (Exception e) {
-                        errorLines.add("下载Legacy (原版) 材质包失败, 请检查你的网络后重新进入Skyblock: " + e);
-                        errorLines.add("如果提示文件已被占用, 则当前官方材质包已发生更新, 请前往材质包选择页面卸载材质包后重新进入Skyblock, 并在弹出消息后重新安装材质包!");
-                        logger.catching(e);
-                    }
+//                    try {
+//                        File temp = File.createTempFile("pack2", ".zip");
+//                        File target = new File(mc.getResourcePackDirectory().toFile(), "SkyBlock Legacy.zip");
+//                        // InputStream source = ToolList.getInstance().makeReqToURL("https://xiaoshadiao.club/3rd_lib/pack/SkyBlockLegacy.zip");
+//                        // URLFetchProcess process = new URLFetchProcess(source).addToTitle();
+//                        // FileUtils.copyInputStreamToFile(process, temp);
+//                        MultiThreadDownloader.download("https://xiaoshadiao.club/3rd_lib/pack/SkyBlockLegacy.zip", temp).addToTitle().waitOrThrowExceptionIfFailed();
+//                        if(!FileUtils.contentEquals(temp, target)) {
+//                            Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+//                            XSDHUD.bigTitle.updateTitleMsg("§eLegacy (原版) 材质包获取成功, 请前往材质包页面查看", 3000);
+//                        }
+//                    } catch (Exception e) {
+//                        errorLines.add("下载Legacy (原版) 材质包失败, 请检查你的网络后重新进入Skyblock: " + e);
+//                        errorLines.add("如果提示文件已被占用, 则当前官方材质包已发生更新, 请前往材质包选择页面卸载材质包后重新进入Skyblock, 并在弹出消息后重新安装材质包!");
+//                        logger.catching(e);
+//                    }
 
                     try {
                         Thread.sleep(5000);
-                    } catch (InterruptedException _) {
-
-                    }
-                    ToolList.printChatMessage(Component.literal("§a[小沙雕] §e注意: 小沙雕移除了Hypixel自带的资源包, 并将其写入了材质包文件夹, 如果你遇到黑紫色材质错误, 请在材质包选择页面手动安装 (优先级可以设置), 其中hypixel pack是官方材质包, legacy pack是将物品恢复为原版材质包"));
+                    } catch (InterruptedException _) {}
+                    ToolList.printChatMessage(Component.literal("§a[小沙雕] §e注意: 小沙雕移除了Hypixel自带的资源包, 并将其写入了材质包文件夹, 如果你遇到黑紫色材质错误, 请在材质包选择页面手动安装 (优先级可以设置), 见hypixel_resourcepack.zip"));
                     for (String errorLine : errorLines) {
                         ToolList.printChatMessage(Component.literal("§a[小沙雕] §c" + errorLine));
                     }

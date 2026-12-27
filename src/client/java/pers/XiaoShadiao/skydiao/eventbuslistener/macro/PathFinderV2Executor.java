@@ -140,12 +140,17 @@ public class PathFinderV2Executor extends AbstractListener implements IMacro {
                     InputSimulator.stopAiming();
                     isThreadRunning = false;
                 }
-                if(rePathInfoQueue.isEmpty()) break;
 
-                updateAOTEEWarpState();
-                RePathInfo rePathInfo = rePathInfoQueue.poll();
-                pathfinder = rePathInfo.pathfinderInstance();
-                task = rePathInfo.preRunTask();
+                try {
+                    if(rePathInfoQueue.isEmpty()) break;
+
+                    updateAOTEEWarpState();
+                    RePathInfo rePathInfo = rePathInfoQueue.poll();
+                    pathfinder = rePathInfo.pathfinderInstance();
+                    task = rePathInfo.preRunTask();
+                } catch (Throwable e) {
+                    logger.catching(e);
+                }
             }
         }
     }

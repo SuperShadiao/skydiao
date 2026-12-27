@@ -97,6 +97,7 @@ public abstract class AbstractListener extends Thread {
     public static final iPhoneBrowserHelperListener iPhoneBrowserHelperListener = new iPhoneBrowserHelperListener();
     public static final FloorDroppingRenderListener floorDroppingRenderListener = new FloorDroppingRenderListener();
     public static final CrimsonIsleCataclysmicFinderListener crismonIsleCataclysmicFinderListener = new CrimsonIsleCataclysmicFinderListener();
+    public static final RescueMissionListener rescueMissionListener = new RescueMissionListener();
     public static final MiningCommissionEntityESPListener miningCommissionEntityESPListener = new MiningCommissionEntityESPListener();
     public static final HiddenSomething hiddenSomething = new HiddenSomething();
     public static final AutoBoardcastBliveDankmu autoBoardcastBliveDankmu = new AutoBoardcastBliveDankmu();
