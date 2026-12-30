@@ -45,6 +45,7 @@ public abstract class XSDHUD implements HudElement {
     public static final DeployableHUD deployableHUD = new DeployableHUD();
     public static final StatusBarsHUD statusBarsHUD = new StatusBarsHUD();
     public static final QuiverHUD quiverHUD = new QuiverHUD();
+    public static final PetHUD petHUD = new PetHUD();
 
     public static final List<XSDHUD> huds = Util.make(new ArrayList<>(), arr -> Register.execRegister(XSDHUD.class, XSDHUD.class, arr::add));
 

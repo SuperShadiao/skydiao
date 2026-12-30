@@ -347,6 +347,7 @@ public class ConfigManager {
     public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", true);
     public static final BooleanConfigOption quickNav = new BooleanConfigOption("quicknav", true);
     public static final BooleanConfigOption equipmentDisplay = new BooleanConfigOption("equipmentdisplay", true);
+    public static final BooleanConfigOption petSlotDisplay = new BooleanConfigOption("petslotdisplay", true).setParent(equipmentDisplay);
     public static final BooleanConfigOption gardenPlots = new BooleanConfigOption("gardenplots", true);
     public static final BooleanConfigOption gardenPlotsCloseScreen = new BooleanConfigOption("gardenplotsclosescreen", true);
     public static final BooleanConfigOption auctionBazaarSearch = new BooleanConfigOption("auctionbazaarsearch", true);
@@ -371,6 +372,12 @@ public class ConfigManager {
             "config.quiverhudwhen.options.bowinventory",
             "config.quiverhudwhen.options.bowhand");
     public static final SelectConfigOption quiverHUDWhen = new SelectConfigOption("quiverhudwhen", 2, QUIVER_WHEN_OPTIONS).setParent(quiverHUD);
+    public static final BooleanConfigOption petHUD = new BooleanConfigOption("pethud", true);
+    private static final List<String> PET_HELD_ITEM_OPTIONS = List.of(
+            "config.pethudhelditem.options.off",
+            "config.pethudhelditem.options.name",
+            "config.pethudhelditem.options.icon");
+    public static final SelectConfigOption petHUDHeldItem = new SelectConfigOption("pethudhelditem", 2, PET_HELD_ITEM_OPTIONS).setParent(petHUD);
     public static final BooleanConfigOption deployableExpiredTitle = new BooleanConfigOption("deployableexpiredtitle", true);
     public static final BooleanConfigOption pickaxeAbilityHUD = new BooleanConfigOption("pickaxeabilityhud", false);
     public static final BooleanConfigOption miningTabHUD = new BooleanConfigOption("miningtabhud", false);
@@ -615,12 +622,13 @@ public class ConfigManager {
                     handSwingPointOffsetX, handSwingPointOffsetY, handSwingPointOffsetZ,
                     handSwingSpeedMultiplier,
                     itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
-                    quickNav, openQuickNavConfig, equipmentDisplay,
+                    quickNav, openQuickNavConfig, equipmentDisplay, petSlotDisplay,
                     betterStorage, customDamageEffect, customDamageEffectCompact, customDamageEffectCompactAll, customDamageEffectDontPopText, customDamageEffectCount,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,
                     statusBarHealthIcon, statusBarManaIcon, statusBarDefenseIcon,
                     statusBarExperienceIcon, statusBarSpeedIcon, statusBarAirIcon, statusBarVitalityIcon,
                     quiverHUD, quiverHUDShowIcon, quiverHUDWhen,
+                    petHUD, petHUDHeldItem,
                     blockOverlay, blockOverlayColor, blockOverlayRainbowMode, blockOverlayRainbowModeSpeed, blockOverlayAllowInAdvantureMode, blockOverlayAlpha
             )),
             Map.entry("ravengard", List.of(ravengardHelper, ravengardQueueMessage)),
