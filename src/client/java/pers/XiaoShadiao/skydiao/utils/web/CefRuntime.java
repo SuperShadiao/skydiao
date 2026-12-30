@@ -18,11 +18,15 @@ import java.util.zip.ZipFile;
  */
 public final class CefRuntime {
 
-    private static final String ZIP_URL =
-            "https://assets.xiaoshadiao.club/cef/skydiao-cef-windows64.zip";
-    private static final String ZIP_MD5 = "EE62DB64015674BDF4328F7C22F2A22D";
     /** 运行时版本：DLL 有改动时递增，旧运行时会重新解压覆盖。 */
-    private static final String RUNTIME_VERSION = "7";
+    private static final String RUNTIME_VERSION = "8";
+    /**
+     * 每个运行时版本用独立 URL（文件名带版本号）：服务器上只新增、不覆盖旧包，
+     * 否则已发布的旧版本会下载到新包、MD5 校验失败而一直拿不到运行时。
+     */
+    private static final String ZIP_URL =
+            "https://assets.xiaoshadiao.club/cef/skydiao-cef-windows64_v" + RUNTIME_VERSION + ".zip";
+    private static final String ZIP_MD5 = "367F7AA5D099FAD6C70FD825130FDD0F";
     private static final String VERSION_FILE = "version.txt";
     /** 下载前的磁盘余量要求：压缩包 + 解压后的文件，留一点冗余。 */
     private static final long REQUIRED_FREE_BYTES = 600L * 1024 * 1024;

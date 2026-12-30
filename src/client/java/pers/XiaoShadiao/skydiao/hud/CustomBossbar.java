@@ -37,6 +37,7 @@ import org.joml.Matrix3x2fStack;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.E2AMappingListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.IStarrailNotifiable;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.mixin.client.MixinBossbarEventGetter;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
@@ -618,7 +619,7 @@ public class CustomBossbar extends XSDHUD {
         }
     }
 
-    public interface IStarRailBossBar {
+    public interface IStarRailBossBar extends IStarrailNotifiable {
 
         public static final Color DEFAULT_BOSS_COLOR = new Color(255, 0, 0);
 
@@ -642,7 +643,7 @@ public class CustomBossbar extends XSDHUD {
         public boolean isPowerUp();
         public Identifier getPowerUpPotionIcon();
         public int getPowerUp();
-        public default Color getPwoerUpColor() { return POWERUP; };
+        public default Color getPowerUpColor() { return POWERUP; };
         public PowerUpStyle getPowerUpStyle();
         public int getMaxPowerUp();
         public PowerUpTextState getPowerUpTextState();
@@ -947,7 +948,7 @@ public class CustomBossbar extends XSDHUD {
                 };
                 if(bossBar.isPowerUp()) {
                     powerupAnimation -= 6 * partialTick;
-                    RenderUtils.drawCircleFloat(context, x1, y1, 0, 360, radius, bossBar.getPwoerUpColor().getRGB());
+                    RenderUtils.drawCircleFloat(context, x1, y1, 0, 360, radius, bossBar.getPowerUpColor().getRGB());
                     context.blitSprite(RenderPipelines.GUI_TEXTURED, bossBar.getPowerUpPotionIcon(), (int) (x1 - potionWidth / 2), (int) (y1 - potionHeight / 2), (int) potionWidth + 2, (int) potionHeight + 2);
                     RenderUtils.drawRoundedCircleFadeToNoAlphaFloat(context, x1, y1, powerupAnimation, (240 + powerupAnimation), radius - 2, 2, 1, 1, 1, 1, true);
                 } else {
@@ -955,7 +956,7 @@ public class CustomBossbar extends XSDHUD {
                     context.blitSprite(RenderPipelines.GUI_TEXTURED, bossBar.getPowerUpPotionIcon(), (int) (x1 - potionWidth / 2), (int) (y1 - potionHeight / 2), (int) potionWidth + 2, (int) potionHeight + 2);
                     if(bossBar.getPowerUpStyle() == PowerUpStyle.CHARGING) {
                         RenderUtils.drawRoundedCircleFloat(context, x1, y1, 0, 360, radius - 2, 2, POWERUP_CHARGE_ROUNDED_BACKGROUND.getRGB());
-                        RenderUtils.drawRoundedCircleFloat(context, x1, y1, -90, -91 + 361f * bossBar.getPowerUp() / bossBar.getMaxPowerUp(), radius - 2, 2, bossBar.getPwoerUpColor().getRGB());
+                        RenderUtils.drawRoundedCircleFloat(context, x1, y1, -90, -91 + 361f * bossBar.getPowerUp() / bossBar.getMaxPowerUp(), radius - 2, 2, bossBar.getPowerUpColor().getRGB());
                     }
                 }
                 textDraw.run();

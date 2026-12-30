@@ -26,6 +26,7 @@ public final class WebInputScreen extends Screen {
     private final FloatBuffer relativeX = BufferUtils.createFloatBuffer(1);
     private final FloatBuffer relativeY = BufferUtils.createFloatBuffer(1);
     private boolean relative;
+    private long escapeHeldSince;
 
     public WebInputScreen() {
         super(Component.literal("Web Input"));
@@ -38,16 +39,30 @@ public final class WebInputScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        updateRelativeInput();
+        if (relative) {
+            // 鼠标被页面锁住时不画退出按钮：玩游戏期间的所有点击都属于页面，避免误触退出
+            drawHint(guiGraphics);
+            return;
+        }
+        drawExitButton(guiGraphics, mouseX, mouseY);
+    }
+
+    private void drawExitButton(GuiGraphicsExtractor guiGraphics, double pointerX, double pointerY) {
         int bx = exitX();
         int by = exitY();
-        boolean hovered = mouseX >= bx && mouseX < bx + EXIT_WIDTH
-                && mouseY >= by && mouseY < by + EXIT_HEIGHT;
+        boolean hovered = pointerX >= bx && pointerX < bx + EXIT_WIDTH
+                && pointerY >= by && pointerY < by + EXIT_HEIGHT;
         guiGraphics.fill(bx, by, bx + EXIT_WIDTH, by + EXIT_HEIGHT,
                 hovered ? 0xD0603030 : 0xC0303030);
         guiGraphics.outline(bx, by, bx + EXIT_WIDTH, by + EXIT_HEIGHT, 0xFFFFFFFF);
         guiGraphics.centeredText(font, Component.literal("退出"),
                 bx + EXIT_WIDTH / 2, by + (EXIT_HEIGHT - 8) / 2, 0xFFFFFFFF);
-        updateRelativeInput();
+    }
+
+    private void drawHint(GuiGraphicsExtractor guiGraphics) {
+        guiGraphics.centeredText(font, Component.literal("长按ESC呼出鼠标"),
+                width / 2, height - 26, 0xFFFFFFFF);
     }
 
     private int exitX() {
@@ -63,6 +78,7 @@ public final class WebInputScreen extends Screen {
      * 不走 MouseHandler 的 grab，避免 MC 自己的视角跟着转。
      */
     private void updateRelativeInput() {
+        updateEscapeHold();
         boolean locked = WebInputState.isLocked();
         if (locked != relative) {
             relative = locked;
@@ -86,8 +102,20 @@ public final class WebInputScreen extends Screen {
         }
     }
 
-    private float pollRelative() {
-        relativeX.clear();
+    /**
+     * 鼠标被隐藏时，长按 Esc 半秒强制退出页面的 pointer lock，把系统鼠标放出来。
+     */
+    private void updateEscapeHold() {
+        if (escapeHeldSince == 0L || !relative) {
+            return;
+        }
+        if (System.currentTimeMillis() - escapeHeldSince >= 500L) {
+            escapeHeldSince = 0L;
+            WebInputState.exitPointerLock();
+        }
+    }
+
+    private float pollRelative() {        relativeX.clear();
         relativeY.clear();
         SDLMouse.SDL_GetRelativeMouseState(relativeX, relativeY);
         return relativeX.get(0);
@@ -115,13 +143,19 @@ public final class WebInputScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // Esc 等按键都转发给页面；游戏用 Esc/长按 Alt 自己会释放鼠标，右下角按钮即可退出
+        // Esc 等按键都转发给页面；长按 Esc 由 updateEscapeHold 强制放出鼠标
+        if (event.key() == InputConstants.KEY_ESCAPE && escapeHeldSince == 0L) {
+            escapeHeldSince = System.currentTimeMillis();
+        }
         WebInputState.key(event.key(), event.modifiers(), true);
         return true;
     }
 
     @Override
     public boolean keyReleased(KeyEvent event) {
+        if (event.key() == InputConstants.KEY_ESCAPE) {
+            escapeHeldSince = 0L;
+        }
         WebInputState.key(event.key(), event.modifiers(), false);
         return true;
     }
@@ -134,7 +168,8 @@ public final class WebInputScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        if (isExitButton(event.x(), event.y())) {
+        // 鼠标被页面锁住时所有点击都属于页面，不能触发退出按钮
+        if (!relative && isExitButton(event.x(), event.y())) {
             onClose();
             return true;
         }
@@ -167,6 +202,8 @@ public final class WebInputScreen extends Screen {
 
     @Override
     public void onClose() {
+        // 关闭输入界面时让页面一并退出 pointer lock，否则下次打开会立刻又被锁住
+        WebInputState.exitPointerLock();
         if (relative) {
             var window = Minecraft.getInstance().getWindow();
             InputConstants.releaseMouse(window,

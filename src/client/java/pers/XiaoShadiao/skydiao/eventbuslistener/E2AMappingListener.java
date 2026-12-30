@@ -9,8 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -151,7 +150,8 @@ public class E2AMappingListener extends AbstractListener {
     }
 
     public ArmorStand getArmorStand(LivingEntity e) {
-        return e2aMapping.getArmorStand(e);
+        MobInfo mobInfo = getMobInfo(e);
+        return mobInfo == null ? null : mobInfo.armorStand;
     }
 
     public LivingEntity getLivingEntity(ArmorStand a) {
@@ -159,7 +159,86 @@ public class E2AMappingListener extends AbstractListener {
     }
 
     public MobInfo getMobInfo(LivingEntity e) {
-        return e2aMapping.getMobInfo(e);
+        if(e == null) return null;
+
+        if(e.getVehicle() == null && e.getPassengers().isEmpty()) {
+            return e2aMapping.getMobInfo(e);
+        }
+
+        for (Entity entity : flatPassagers(e)) {
+            if(entity instanceof LivingEntity livingEntity) {
+                MobInfo mobInfo = e2aMapping.getMobInfo(livingEntity);
+                if(mobInfo != null) return mobInfo;
+            }
+        }
+        return null;
+    }
+
+    private Iterable<Entity> flatPassagers(LivingEntity entity) {
+        return flatPassagers(entity, null);
+    }
+
+    private Iterable<Entity> flatPassagers(LivingEntity entity, Entity from) {
+        if(entity == null) return null;
+
+        Entity rootVehicle = from == null ? entity.getRootVehicle() : from;
+
+        return () -> new Iterator<>() {
+            boolean isIterateSelf = true;
+            Entity next = null;
+
+            List<Entity> currentPassengerList = null;
+            int passengerIndex = 0;
+            Iterator<Entity> currentIterator = null;
+
+            @Override
+            public boolean hasNext() {
+                updateNext();
+                return next != null;
+            }
+
+            private boolean consumed = true;
+
+            private void updateNext() {
+                if(!consumed) return;
+                consumed = false;
+
+                if(isIterateSelf) {
+                    isIterateSelf = false;
+                    next = rootVehicle;
+                } else {
+                    if(currentPassengerList == null) {
+                        currentPassengerList = rootVehicle.getPassengers();
+                    }
+                    if(currentIterator != null && currentIterator.hasNext()) {
+                        next = currentIterator.next();
+                    } else {
+                        do {
+                            if(currentIterator != null) passengerIndex++;
+                            if (passengerIndex < currentPassengerList.size()) {
+                                currentIterator = flatPassagers(entity, currentPassengerList.get(passengerIndex)).iterator();
+                                if(currentIterator.hasNext()) {
+                                    next = currentIterator.next();
+                                    break;
+                                }
+                            } else {
+                                next = null;
+                                break;
+                            }
+                        } while(true);
+                    }
+                }
+            }
+
+            @Override
+            public Entity next() {
+                if(!hasNext()) {
+                    throw new NoSuchElementException("您, 实体已经被你榨干了, 没有东西给你压榨了");
+                }
+                consumed = true;
+                return next;
+            }
+        };
     }
 
     public static class E2AMapping {

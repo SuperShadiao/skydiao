@@ -44,7 +44,8 @@
     "fishing": "钓鱼类",
     "ravengard": "Ravengard",
     "IRC设置": "IRC设置",
-    "REI": "REI"
+    "REI": "REI",
+    "Kuudra": "Kuudra"
   },
   "config": {
     "0": "§c关",
@@ -1674,6 +1675,42 @@
       "configname": "§e护符收集状态提示",
       "description": "§e在护符Tooltip显示已收集/未收集/可升级/会降级；打开过护符背包后才会显示"
     },
+    "enchanttooltip": {
+      "configname": "§e附魔等级着色",
+      "description": "§e按等级给附魔名重新着色：满级彩虹，其余按高/中/低档着色"
+    },
+    "enchanttooltiprainbow": {
+      "configname": "§e满级附魔彩虹",
+      "description": "§e满级附魔使用流动的彩虹色；关闭后满级附魔显示为淡紫色"
+    },
+    "enchanttooltipshowmissing": {
+      "configname": "§e缺失附魔提示",
+      "description": "§e按住 Shift 时在附魔下方列出该物品缺少的附魔"
+    },
+    "enchanttooltipgreatcolor": {
+      "configname": "§e高等级附魔颜色",
+      "description": "§e附魔等级高于达标等级但未满级时使用的颜色"
+    },
+    "enchanttooltipgoodcolor": {
+      "configname": "§e中等级附魔颜色",
+      "description": "§e附魔等级正好等于达标等级时使用的颜色"
+    },
+    "enchanttooltippoorcolor": {
+      "configname": "§e低等级附魔颜色",
+      "description": "§e附魔等级低于达标等级时使用的颜色"
+    },
+    "dungeoniteminfotooltip": {
+      "configname": "§e地牢掉落物信息",
+      "description": "§e在怪物掉落的地牢装备 Tooltip 显示品质与掉落楼层"
+    },
+    "dungeonitemqualitytooltip": {
+      "configname": "§e地牢物品品质",
+      "description": "§e显示 Item Quality: 50/50，颜色按品质档位"
+    },
+    "dungeonitemfloortooltip": {
+      "configname": "§e地牢掉落楼层",
+      "description": "§e显示 Drop From Floor: F7/M4（普通模式与大师模式楼层）"
+    },
     "statusbars": {
       "configname": "§e血量/蓝量状态条",
       "description": "§e在快捷栏上方显示自绘的血量、蓝量与防御条"
@@ -1948,7 +1985,7 @@
     },
     "autofishautoflay": {
       "configname": "§e自动钓鱼自动使用Flay",
-      "description": "§e自动钓鱼收杆后自动使用Flay道具击杀海怪, 仅当物品栏包含Flay才会使用, 否则会跳过使用Flay, 因此你可以选择是否在物品栏放置Flay来\"快速切换开关\""
+      "description": "§e自动钓鱼收杆后自动使用Flay道具击杀海怪, 仅当快捷栏包含Flay才会使用, 否则会跳过使用Flay, 因此你可以选择是否在物品栏放置Flay来\"快速切换开关\""
     },
     "autofishautoflayminuse": {
       "configname": "§e自动钓鱼自动使用Flay最小次数",
@@ -1985,6 +2022,54 @@
     "islerescuemissiontracker": {
       "configname": "§e地狱救援任务跟踪",
       "description": "§e开启后会为你标注地狱救援任务的去向/路径点, 方便快速完成"
+    },
+    "dungeonf7devicei4solver": {
+      "configname": "§e地牢F7九宫格射箭助手",
+      "description": "§e标注九宫格已经射过的格子"
+    },
+    "autofishautoflaytimingmode": {
+      "configname": "§e时机模式",
+      "description": "§e开启后, 自动钓鱼自动使用自定义Flay时机模式, 用于控制使用Flay的场景"
+    },
+    "autofishautoflaytimingcatch": {
+      "configname": "§e收杆间隔",
+      "description": "§e开启后, 将会在指定收杆次数后自动使用Flay"
+    },
+    "autofishautoflaytimingcatchmintime": {
+      "configname": "§e收杆间隔最小次数",
+      "description": "§e开启后, 将会在指定收杆次数后自动使用Flay, 当前设置的是随机范围的最小值"
+    },
+    "autofishautoflaytimingcatchmaxtime": {
+      "configname": "§e收杆间隔最大次数",
+      "description": "§e开启后, 将会在指定收杆次数后自动使用Flay, 当前设置的是随机范围的最大值"
+    },
+    "autofishautoflaytimingdisableinparty": {
+      "configname": "§e在组队中禁用",
+      "description": "§e若当前你处于组队状态, 则自动Flay不会工作"
+    },
+    "autofishautoflaytimingdisableinpartyifbigfishnearby": {
+      "configname": "§e仅在附近有稀有海怪时禁用",
+      "description": "§e开启后, 当前处于组队状态且附近有稀有海怪时, 自动Flay才不会工作, 意味着开启后会继续自动清理小怪, 但附近有稀有怪时不会自动使用 (可能会因为延迟问题误伤)"
+    },
+    "autofishautoflaytimingalwaysenableinisle": {
+      "configname": "§e始终在Isle岛屿启用",
+      "description": "§e始终在Isle岛屿一杆一甩, 无视收杆间隔限制和组队限制"
+    },
+    "autofishautoflaytiminguseifbigfishnearby": {
+      "configname": "§e附近有稀有海怪时立即使用Flay",
+      "description": "§e开启后, 附近有稀有海怪时, 无视收杆间隔, 立即自动使用Flay击杀海怪. 此配置受组队相关配置影响"
+    },
+    "kuudraautogfs": {
+      "configname": "§eKuudra自动取Sack物品",
+      "description": "§e在Kuudra内自动从Sack拿取指定物品"
+    },
+    "kuudraautogfsenderpearl": {
+      "configname": "§eKuudra自动取Sack物品末影珍珠",
+      "description": "§e在Kuudra内自动从Sack拿取Ender Pearl"
+    },
+    "kuudraupplyesp": {
+      "configname": "§eKuudra补给高亮",
+      "description": "§e高亮标注Kuudra内落入岩浆的补给"
     },
 
     "about1": "§e小沙雕的QQ: 3381949033",

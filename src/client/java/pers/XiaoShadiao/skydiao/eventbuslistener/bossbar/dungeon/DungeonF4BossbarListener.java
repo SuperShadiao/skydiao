@@ -211,7 +211,7 @@ public class DungeonF4BossbarListener extends AbstractDungeonBossbar {
     }
 
     @Override
-    public Color getPwoerUpColor() {
+    public Color getPowerUpColor() {
         return new Color(0, 175, 0);
     }
 

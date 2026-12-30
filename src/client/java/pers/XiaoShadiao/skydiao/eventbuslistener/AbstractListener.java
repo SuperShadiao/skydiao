@@ -6,18 +6,19 @@ import org.apache.logging.log4j.Logger;
 import pers.XiaoShadiao.skydiao.appendage.eventbuslistener.EditingPListListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bilibili.BLiveReqMusicListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.bossbar.dungeon.*;
-import pers.XiaoShadiao.skydiao.eventbuslistener.dungeon.*;
+import pers.XiaoShadiao.skydiao.eventbuslistener.bossbar.kuudra.KuudraBossbar;
 import pers.XiaoShadiao.skydiao.eventbuslistener.diana.DianaHelperListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.diana.MythologicalMobESPListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.dungeon.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingBigMobRenderListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.FishingHotSpotListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.LotusAtollHelper;
-import pers.XiaoShadiao.skydiao.eventbuslistener.foraging.AutoReelListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.foraging.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.garden.GardenPlotsListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.kuudra.KuudraAutoGFSListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.macro.MacroManagerListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.mining.*;
 import pers.XiaoShadiao.skydiao.eventbuslistener.quicknav.QuickNavListener;
-import pers.XiaoShadiao.skydiao.eventbuslistener.foraging.*;
 import pers.XiaoShadiao.skydiao.utils.Register;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -56,6 +57,8 @@ public abstract class AbstractListener extends Thread {
     public static final RareDropListener rareDropListener = new RareDropListener();
     public static final RareDropChatListener rareDropChatListener = new RareDropChatListener();
     public static final MuseumTooltipListener museumTooltipListener = new MuseumTooltipListener();
+    public static final EnchantTooltipListener enchantTooltipListener = new EnchantTooltipListener();
+    public static final DungeonItemInfoTooltipListener dungeonItemInfoTooltipListener = new DungeonItemInfoTooltipListener();
     public static final RiftTimeGunRightClickHolderListener riftTimeGunRightClickHolderListener = new RiftTimeGunRightClickHolderListener();
     public static final ResurrectionItemListener resurrectionItemListener = new ResurrectionItemListener();
     public static final SlayerTogetherListener slayerTogetherListener = new SlayerTogetherListener();
@@ -161,6 +164,7 @@ public abstract class AbstractListener extends Thread {
     public static final PartyMatchListener partyMatchListener = new PartyMatchListener();
     public static final AntiWormFishingBomber antiWormFishingBomber = new AntiWormFishingBomber();
     public static final CustomDamageDisplay customDamageDisplay = new CustomDamageDisplay();
+    public static final KuudraAutoGFSListener kuudraAutoGFSListener = new KuudraAutoGFSListener();
 
     public static final DungeonF1BossbarListener dungeonF1Bossbar = new DungeonF1BossbarListener();
     public static final DungeonF2BossbarListener dungeonF2Bossbar = new DungeonF2BossbarListener();
@@ -169,6 +173,7 @@ public abstract class AbstractListener extends Thread {
     public static final DungeonF5BossbarListener dungeonF5Bossbar = new DungeonF5BossbarListener();
     public static final DungeonF6BossbarListener dungeonF6Bossbar = new DungeonF6BossbarListener();
     public static final DungeonF7BossbarListener dungeonF7Bossbar = new DungeonF7BossbarListener();
+    public static final KuudraBossbar kuudraBossbar = new KuudraBossbar();
 
     public static final FoxModelLoaderAdapter foxModelLoaderAdapter = new FoxModelLoaderAdapter();
     public static final SPMLoaderAdapter spmlLoaderAdapter = new SPMLoaderAdapter();

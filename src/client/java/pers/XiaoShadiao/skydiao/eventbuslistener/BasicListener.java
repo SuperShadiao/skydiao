@@ -235,7 +235,12 @@ public class BasicListener extends AbstractListener {
                         File oldTarget = new File(mc.getResourcePackDirectory().toFile(), oldFileName);
                         File target = new File(mc.getResourcePackDirectory().toFile(), fileName);
                         ToolList.printChatMessage(Component.literal("§a[小沙雕] §eHypixel官材: " + packet2.url()));
-                        if(oldTarget.isFile() || disableHashCheck || !target.isFile() || !hashFunction.hashBytes(FileUtils.readFileToByteArray(target)).equals(hashCode)) {
+                        if(
+                                oldTarget.isFile() ||
+                                        disableHashCheck ||
+                                        !target.isFile() ||
+                                        !hashFunction.hashBytes(FileUtils.readFileToByteArray(target)).equals(hashCode)
+                        ) {
                             XSDHUD.bigTitle.updateTitleMsg("§e正在获取Hypixel官材...如果长时间未完成, 请检查网络", 30000);
                             // InputStream source = ToolList.getInstance().makeReqToURL(packet2.url());
                             // URLFetchProcess process = new URLFetchProcess(source).addToTitle();
@@ -282,8 +287,8 @@ public class BasicListener extends AbstractListener {
                                     mc.execute(() -> future.complete(mc.reloadResourcePacks()));
                                     future.get().get();
                                 }
-                                oldTarget.delete();
                             }
+                            oldTarget.delete();
                             XSDHUD.bigTitle.updateTitleMsg("§eHyp官材获取成功, 请前往材质包页面查看", 3000);
                         }
                     } catch (Exception e) {

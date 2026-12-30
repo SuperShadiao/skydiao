@@ -1,5 +1,6 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener.macro;
 
+import it.unimi.dsi.fastutil.ints.IntIterator;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -19,21 +20,23 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.VecDelta;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
-import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.AbstractFishingListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.E2AMappingListener;
+import pers.XiaoShadiao.skydiao.eventbuslistener.fishing.AbstractFishingListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.hud.XSDHUD;
 import pers.XiaoShadiao.skydiao.mixin.client.MixinFishHookEntityHookedAccessor;
+import pers.XiaoShadiao.skydiao.utils.PartyManager;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.playerinput.InputSimulator;
@@ -58,6 +61,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     private final LotusAtollJumpKeeper lotusAtollJumpKeeper = new LotusAtollJumpKeeper();
 
     private int catchFishCount;
+    private int remainUseFlayCatchFishCount;
 
     private boolean isEmergencyStopped;
     private int fishHookOnGroundTick;
@@ -291,6 +295,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         }
 
         fishTriggeredCount++;
+        if(remainUseFlayCatchFishCount > 0) remainUseFlayCatchFishCount--;
         activeThisMacro();
         try {
             double random = Math.abs(Math.sin(System.currentTimeMillis() / 1000d));
@@ -306,54 +311,115 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         InputSimulator.singleRightClick();
 
         if(ConfigManager.autoFishAutoFlay.getValue()) {
+            boolean shouldUseFlay = false;
 
-            int flaySlot = -1;
-            for (int i = 0; i < 9; i++) {
-                ItemStack item = mc.player.getInventory().getItem(i);
-                if(isFlay(item)) {
-                    flaySlot = i;
-                    break;
+            if(!ConfigManager.autoFishAutoFlayTimingMode.getValue()) {
+                shouldUseFlay = true;
+            } else if(ConfigManager.autoFishAutoFlayTimingAlwaysEnableInIsle.getValue() && isInIsle()) {
+                shouldUseFlay = true;
+            } else {
+                boolean hasBigFishNearby = false;
+                IntIterator iterator = fishingBigMobRenderListener.getBigMobEntities().iterator();
+                while (iterator.hasNext()) {
+                    int entityId = iterator.nextInt();
+                    Entity entity = mc.level.getEntity(entityId);
+                    if (entity != null) {
+                        HitResult hitResult = ToolList.getInstance().predictPlayerAimBlock(mc.player.getEyePosition(), entity.getEyePosition());
+                        if(!(hitResult instanceof BlockHitResult blockHitResult && blockHitResult.getType() == HitResult.Type.BLOCK)) {
+                            hasBigFishNearby = true;
+                            break;
+                        }
+                    }
+                }
+                boolean partyFlag = !PartyManager.isInParty();
+                if(!partyFlag) {
+                    Boolean disable2 = ConfigManager.autoFishAutoFlayTimingDisableInPartyIfBigFishNearby.getValue();
+                    Boolean disable1 = ConfigManager.autoFishAutoFlayTimingDisableInParty.getValue();
+                    if (!disable1) {
+                        partyFlag = true;
+                    } else if (disable2) {
+                        partyFlag = !hasBigFishNearby;
+                    }
+                }
+                if(partyFlag) {
+                    if(ConfigManager.autoFishAutoFlayTimingUseIfBigFishNearby.getValue() && hasBigFishNearby) {
+                        shouldUseFlay = true;
+                    } else if(ConfigManager.autoFishAutoFlayTimingCatch.getValue()) {
+                        if(remainUseFlayCatchFishCount <= 0) {
+                            shouldUseFlay = true;
+                            int min = ConfigManager.autoFishAutoFlayTimingCatchMinTime.getValue();
+                            int max = ConfigManager.autoFishAutoFlayTimingCatchMaxTime.getValue();
+
+                            if(min > max) {
+                                int temp = max;
+                                max = min;
+                                min = temp;
+                            }
+
+                            remainUseFlayCatchFishCount = ToolList.getInstance().random.nextInt(min, max + 1);
+                        }
+                    } else {
+                        shouldUseFlay = true;
+                    }
                 }
             }
 
-            if(flaySlot != -1) {
-                int useCount = (int) Math.floor(Mth.clampedLerp(
-                        ToolList.getInstance().random.nextDouble(),
-                        ConfigManager.autoFishAutoFlayMinUse.getValue(),
-                        ConfigManager.autoFishAutoFlayMaxUse.getValue() + 0.9999)
-                );
+            if(shouldUseFlay) {
+                int flaySlot = -1;
+                for (int i = 0; i < 9; i++) {
+                    ItemStack item = mc.player.getInventory().getItem(i);
+                    if (isFlay(item)) {
+                        flaySlot = i;
+                        break;
+                    }
+                }
 
-                while(true) {
-                    try {
-                        Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
-                        break;
-                    } catch (InterruptedException e) {}
-                }
-                int originalSlot = InputSimulator.getCurrentItemSlotIndex();
-                InputSimulator.switchItem(flaySlot);
-                while(true) {
-                    try {
-                        Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
-                        break;
-                    } catch (InterruptedException e) {}
-                }
-                while(true) {
-                    if(useCount > 0) {
-                        useCount--;
-                        InputSimulator.singleRightClick();
-                        if(useCount > 0) {
-                            try {
-                                Thread.sleep(620 + ToolList.getInstance().random.nextInt(100));
-                            } catch (InterruptedException e) {
-                            }
-                        }
-                    } else {
+                if (flaySlot != -1) {
+                    Integer minUse = ConfigManager.autoFishAutoFlayMinUse.getValue();
+                    Integer maxUse = ConfigManager.autoFishAutoFlayMaxUse.getValue();
+
+                    if(minUse > maxUse) {
+                        int temp = maxUse;
+                        maxUse = minUse;
+                        minUse = temp;
+                    }
+
+                    int useCount = ToolList.getInstance().random.nextInt(minUse, maxUse + 1);
+
+                    while (true) {
                         try {
-                            Thread.sleep(150 + ToolList.getInstance().random.nextInt(60));
+                            Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
+                            break;
                         } catch (InterruptedException e) {
                         }
-                        InputSimulator.switchItem(originalSlot);
-                        break;
+                    }
+                    int originalSlot = InputSimulator.getCurrentItemSlotIndex();
+                    InputSimulator.switchItem(flaySlot);
+                    while (true) {
+                        try {
+                            Thread.sleep(100 + ToolList.getInstance().random.nextInt(40));
+                            break;
+                        } catch (InterruptedException e) {
+                        }
+                    }
+                    while (true) {
+                        if (useCount > 0) {
+                            useCount--;
+                            InputSimulator.singleRightClick();
+                            if (useCount > 0) {
+                                try {
+                                    Thread.sleep(620 + ToolList.getInstance().random.nextInt(100));
+                                } catch (InterruptedException e) {
+                                }
+                            }
+                        } else {
+                            try {
+                                Thread.sleep(150 + ToolList.getInstance().random.nextInt(60));
+                            } catch (InterruptedException e) {
+                            }
+                            InputSimulator.switchItem(originalSlot);
+                            break;
+                        }
                     }
                 }
             }
@@ -484,6 +550,12 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         if(itemStack.getHoverName().getString().contains("Carnival")) return false;
 
         return true;
+    }
+
+    private boolean isHoldingFlay() {
+        if(mc.player == null) return false;
+        ItemStack itemStack = mc.player.getMainHandItem();
+        return isFlay(itemStack);
     }
 
     public boolean isFlay(ItemStack itemStack) {
@@ -714,7 +786,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
 
     @Override
     public boolean isMacroActive() {
-        return isHoldingFishRod();
+        return isHoldingFishRod() || isHoldingFlay();
     }
 
     @Override

@@ -7,8 +7,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
@@ -17,10 +17,31 @@ import pers.XiaoShadiao.skydiao.hud.XSDHUD;
 import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class FishingBigMobRenderListener extends AbstractFishingListener {
 
-    public IntSet bigMobEntities = new IntOpenHashSet();
-    public IntSet notBigMobEntities = new IntOpenHashSet();
+    private final IntSet bigMobEntities = new IntOpenHashSet();
+
+    public static final List<String> legendaryFishes = List.of(
+            "Water Hydra", "Alligator", "Puddle Jumper", "The Loch Emperor", "Silkbreeze", "Fiery Scuttler", "Yeti", "Nutcracker", "Reindrake", "Phantom Fisher", "Grim Reaper", "Great White Shark", "Blue Ringed Octopus", "Abyssal Miner"
+    );
+
+    public static final List<String> mythicFishes = List.of(
+            "Titanoboa", "Frog Prince", "Nessie", "Giant Isopod", "Thunder", "Lord Jawbus", "Ragnarok", "Wiki Tiki", "Plhlegblast"
+    );
+
+    public IntSet getBigMobEntities() {
+        return bigMobEntities;
+    }
+
+    public static final List<String> allBigFishes = Util.make(() -> {
+        ArrayList<String> list = new ArrayList<>();
+        list.addAll(legendaryFishes);
+        list.addAll(mythicFishes);
+        return list;
+    });
 
     @Override
     public String getListenerName() {
@@ -34,7 +55,7 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
     }
 
     private void onLastRender(LevelRenderContext context) {
-        if(!ConfigManager.fishingBigFishRender.getValue() || mc.level == null || mc.player == null || (!isInWaterFishingArea() && !isInLavaFishingArea())) return;
+        if(!ConfigManager.fishingBigFishRender.getValue() || mc.level == null || mc.player == null) return;
 
         RenderUtils.WorldRender wr1 = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.THROUGH_WALLS_LINE);
 
@@ -52,30 +73,21 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
     }
 
     private void onStartTick(Minecraft mc) {
-        if(!ConfigManager.fishingBigFishRender.getValue() || mc.level == null || mc.player == null || (!isInWaterFishingArea() && !isInLavaFishingArea())) return;
+        if(mc.level == null || mc.player == null) return;
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if(isBigMob(entity)) {
-                if (isInLavaFishingArea()) {
-                    if(mc.player.fishing == null) continue;
-                    if(entity.distanceTo(mc.player) > 20 || notBigMobEntities.contains(entity.getId())) {
-                        notBigMobEntities.add(entity.getId());
-                        continue;
-                    }
-                }
                 if (!bigMobEntities.contains(entity.getId())) {
-                    String value = ConfigManager.fishingBigFishTip.getValue().trim();
-                    if(!value.isEmpty()) XSDHUD.bigTitle.updateTitleMsg(value.replace("&", "§"), 3000, SoundEvents.ANVIL_USE);
+                    if(ConfigManager.fishingBigFishRender.getValue()) {
+                        String value = ConfigManager.fishingBigFishTip.getValue().trim();
+                        if (!value.isEmpty())
+                            XSDHUD.bigTitle.updateTitleMsg(value.replace("&", "§"), 3000, SoundEvents.ANVIL_USE);
+                    }
                     bigMobEntities.add(entity.getId());
                 }
             }
         }
-        bigMobEntities.removeIf(isInLavaFishingArea() ? e -> mc.level.getEntity(e) == null : this::isNotBigMob);
-        notBigMobEntities.removeIf(e -> mc.level.getEntity(e) == null);
-    }
-
-    private boolean isNotBigMob(int entityId) {
-        return !isBigMob(entityId);
+        bigMobEntities.removeIf(e -> mc.level.getEntity(e) == null);
     }
 
     public boolean isBigMob(int entityId) {
@@ -88,15 +100,16 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
             E2AMappingListener.MobInfo mobInfo = e2AMappingListener.getMobInfo(livingEntity);
             if(mobInfo != null) {
                 String name = mobInfo.armorStand.getName().getString();
-                if(isInWaterFishingArea()) {
-                    if (name.contains("/") && (name.contains("M❤") || name.contains("k❤"))) {
-                        return true;
-                    }
-                } else if(isInLavaFishingArea()) {
-                    if (livingEntity.getMaxHealth() >= 10_000_000 && livingEntity.getMaxHealth() <= 500_000_000 && !(livingEntity instanceof RemotePlayer)) {
-                        return true;
-                    }
-                }
+//                if(isInWaterFishingArea()) {
+//                    if (name.contains("/") && (name.contains("M❤") || name.contains("k❤"))) {
+//                        return true;
+//                    }
+//                } else if(isInLavaFishingArea()) {
+//                    if (livingEntity.getMaxHealth() >= 10_000_000 && livingEntity.getMaxHealth() <= 500_000_000 && !(livingEntity instanceof RemotePlayer)) {
+//                        return true;
+//                    }
+//                }
+                return allBigFishes.stream().anyMatch(name::contains);
             }
         }
         return false;

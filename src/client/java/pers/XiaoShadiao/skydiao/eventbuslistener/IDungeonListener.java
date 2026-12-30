@@ -1,13 +1,11 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener;
 
 import net.minecraft.network.chat.Component;
-import pers.XiaoShadiao.skydiao.hud.StarRailNotification;
-import pers.XiaoShadiao.skydiao.hud.XSDHUD;
 import pers.XiaoShadiao.skydiao.utils.PartyManager;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
-public interface IDungeonListener {
+public interface IDungeonListener extends IStarrailNotifiable {
 
     public abstract int getFloor();
 
@@ -39,10 +37,6 @@ public interface IDungeonListener {
             }
             if(ToolList.mc.player != null && !message.trim().isEmpty() && PartyManager.isInParty()) ToolList.mc.player.connection.sendChat("/pc [SkyDiao] " + message);
         }
-    }
-
-    public default boolean addStarRailNotification(String msg, StarRailNotification.Type type) {
-        return XSDHUD.starRailNotification.updateMessage(msg, type);
     }
 
 }

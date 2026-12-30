@@ -13,6 +13,8 @@ import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.calc.Calc;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -122,7 +124,7 @@ public class SignNumberInputListener extends AbstractListener {
         if (!raw.equals(lastPreviewInput)) {
             lastPreviewInput = raw;
             Double value = raw.isEmpty() ? null : compute(raw);
-            lastPreviewText = value == null ? null : raw + " = " + format(value);
+            lastPreviewText = value == null ? null : raw + " = " + formatPreview(value);
         }
         if (lastPreviewText != null) {
             graphics.centeredText(ToolList.mc.font, lastPreviewText, screen.width / 2, 55, 0xFFFFFFFF);
@@ -208,7 +210,7 @@ public class SignNumberInputListener extends AbstractListener {
         return depth == 0;
     }
 
-    /** 单价保留两位小数，数量/金额取整。 */
+    /** 单价保留两位小数，数量/金额取整。写回告示牌用，不能带千分位。 */
     private String format(double value) {
         if (price) {
             double rounded = Math.round(value * 100d) / 100d;
@@ -218,6 +220,16 @@ public class SignNumberInputListener extends AbstractListener {
             return BigDecimal.valueOf(rounded).stripTrailingZeros().toPlainString();
         }
         return Long.toString(Math.round(value));
+    }
+
+    /** 屏幕上方预览用：金额/数量取整，单价保留两位小数，统一加千分位。 */
+    private String formatPreview(double value) {
+        NumberFormat formatter = NumberFormat.getNumberInstance(Locale.ROOT);
+        formatter.setGroupingUsed(true);
+        formatter.setMaximumFractionDigits(price ? 2 : 0);
+        formatter.setMinimumFractionDigits(0);
+        double rounded = price ? Math.round(value * 100d) / 100d : Math.round(value);
+        return formatter.format(rounded);
     }
 
     private void reset() {

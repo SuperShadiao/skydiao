@@ -203,7 +203,7 @@ public class ConfigScreen extends Screen {
             for (int i = 0; i < 50; i++) {
                 switch(ToolList.getInstance().random.nextInt(6)) {
                     case 0:
-                        test.add(new BooleanConfigOption("test" + i, true));
+                        test.add(new BooleanConfigOption("___________________test" + i, true));
                         break;
                     case 1:
                         test.add(new BooleanConfigOption("test" + i, false));
@@ -393,7 +393,7 @@ public class ConfigScreen extends Screen {
 
             @Override
             public int getRowWidth() {
-                return 305;
+                return 375;
             }
 
             public class ConfigEntry extends AbstractConfigEntry {
@@ -523,10 +523,12 @@ public class ConfigScreen extends Screen {
                 public void extractContent(GuiGraphicsExtractor guiGraphics, int left, int top, boolean bl, float f) {
                     String name = option.getI18nName();
                     // guiGraphics.drawString(Minecraft.getInstance().font, name, getContentX() - 5, getContentY() + 5, 0xFFFFFFFF);
-                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 160, getContentY() + 44, 0xFFFFFFFF);
 
                     if(tier > 0) {
-                        guiGraphics.fill(getContentX() + 1 + (tier - 1) * 10, getContentY() - (indexInTier == 0 ? 2 : 9), getContentX() + 4 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                        for (int currentTier = 0; currentTier <= tier - 1; currentTier++) {
+                            guiGraphics.fill(getContentX() + 1 + currentTier * 10, getContentY() - (indexInTier == 0 && currentTier == tier - 1 ? 2 : 9), getContentX() + 4 + currentTier * 10, getContentY() + 11, 0xAA777777);
+                        }
                         guiGraphics.fill(getContentX() + 4 + (tier - 1) * 10, getContentY() + 8, getContentX() + 8 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
                     }
 
@@ -658,10 +660,12 @@ public class ConfigScreen extends Screen {
                 public void extractContent(GuiGraphicsExtractor guiGraphics, int left, int top, boolean bl, float f) {
                     String name = option.getI18nName();
                     // guiGraphics.drawString(Minecraft.getInstance().font, name, getContentX() - 5, getContentY() + 5, 0xFFFFFFFF);
-                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 100, getContentY() + 44, 0xFFFFFFFF);
+                    RenderUtils.renderScrollingString(guiGraphics, ToolList.mc.font, Component.literal(name), getContentX() + tier * 10, getContentX() + tier * 10, getContentY() - 25, getContentX() + 160, getContentY() + 44, 0xFFFFFFFF);
 
                     if(tier > 0) {
-                        guiGraphics.fill(getContentX() + 1 + (tier - 1) * 10, getContentY() - (indexInTier == 0 ? 2 : 9), getContentX() + 4 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
+                        for (int currentTier = 0; currentTier <= tier - 1; currentTier++) {
+                            guiGraphics.fill(getContentX() + 1 + currentTier * 10, getContentY() - (indexInTier == 0 && currentTier == tier - 1 ? 2 : 9), getContentX() + 4 + currentTier * 10, getContentY() + 11, 0xAA777777);
+                        }
                         guiGraphics.fill(getContentX() + 4 + (tier - 1) * 10, getContentY() + 8, getContentX() + 8 + (tier - 1) * 10, getContentY() + 11, 0xAA777777);
                     }
 

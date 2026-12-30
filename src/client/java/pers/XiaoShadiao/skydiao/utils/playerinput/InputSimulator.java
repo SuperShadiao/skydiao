@@ -145,6 +145,7 @@ public class InputSimulator {
             missTime = 999999999;
             isMouseLeftHolding = isMouseRightHolding = false;
             externalLeftHold = false;
+            hasCurrentItemSlotIndex = false;
             leftClickCounter = rightClickCounter = 0;
             if(mc.gameMode.isDestroying()) {
                 mc.gameMode.stopDestroyBlock();
@@ -657,7 +658,7 @@ public class InputSimulator {
     public static void updateCurrentItemSlotIndex() {
         if(hasCurrentItemSlotIndex) {
             hasCurrentItemSlotIndex = false;
-            if(mc.player != null) mc.player.getInventory().setSelectedSlot(currentItemSlotIndex);
+            if(mc.player != null && !isInventoryOpen()) mc.player.getInventory().setSelectedSlot(currentItemSlotIndex);
         }
     }
 

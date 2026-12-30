@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.XSDSafeSession;
+import pers.XiaoShadiao.skydiao.utils.screen.ScreenCursorRestorer;
 import pers.XiaoShadiao.skydiao.utils.screen.XSDSplashManager;
 
 @Mixin(Gui.class)
@@ -26,6 +27,13 @@ public class MixinGui {
     @Final
     @Shadow
     private SplashManager splashManager;
+
+    @Final
+    @Shadow
+    private Minecraft minecraft;
+
+    @Shadow
+    private Screen screen;
 
     @Inject(method = "<init>", at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/gui/Gui;splashManager:Lnet/minecraft/client/resources/SplashManager;",
@@ -37,8 +45,14 @@ public class MixinGui {
     }
 
     @WrapMethod(method = "setScreen")
-    public void skydiao$setScreen(Screen screen, Operation<Void> original) {
-        original.call(CustomFabricEvents.REPLACE_SCREEN.invoker().replaceScreen(screen));
+    public void skydiao$setScreen(Screen requestedScreen, Operation<Void> original) {
+        Screen target = CustomFabricEvents.REPLACE_SCREEN.invoker().replaceScreen(requestedScreen);
+        Screen previous = this.screen;
+        if (previous != null) {
+            ScreenCursorRestorer.record(this.minecraft);
+        }
+        original.call(target);
+        ScreenCursorRestorer.afterScreenChange(this.minecraft, previous != null, this.screen);
     }
 
 }

@@ -156,6 +156,15 @@ public final class CefBrowser implements AutoCloseable {
     }
 
     /**
+     * 让页面退出 pointer lock：注入脚本重写了 exitPointerLock，会同步伪造状态并回报 skydiao:pl:0。
+     */
+    public void exitPointerLock() {
+        if (!closed && nativeReady()) {
+            CefBrowserNative.nativeExecuteJs("document.exitPointerLock&&document.exitPointerLock()");
+        }
+    }
+
+    /**
      * 由渲染侧按玩家到屏幕的距离算好的音量（0~1）。
      */
     public void setAudioVolume(float volume) {
@@ -191,15 +200,6 @@ public final class CefBrowser implements AutoCloseable {
     public void navigate(String url) {
         if (!closed && nativeReady() && url != null && !url.isEmpty()) {
             CefBrowserNative.nativeNavigate(url);
-        }
-    }
-
-    /**
-     * 刷新当前页面：用页面自身的 location.reload，保留当前地址和页面内的路由。
-     */
-    public void reload() {
-        if (!closed && nativeReady()) {
-            CefBrowserNative.nativeExecuteJs("location.reload()");
         }
     }
 

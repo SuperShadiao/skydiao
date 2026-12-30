@@ -340,6 +340,25 @@ public:
         return this;
     }
 
+    /**
+     * 所有弹窗（安全检测、问题反馈、帮助中心等）都强制成离屏浏览器。
+     * 默认行为会给弹窗创建真实窗口，而真实窗口会切走 GPU 合成器，导致主页面
+     * WebGL 上下文丢失、GPU 进程连环崩溃（exit_code=0x80000003），
+     * 之后整局都是“当前浏览器无法运行云·原神”。离屏弹窗 JS 照常跑、能自动关闭，只是不显示。
+     */
+    bool OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+                       int popup_id, const CefString& target_url,
+                       const CefString& target_frame_name,
+                       WindowOpenDisposition target_disposition, bool user_gesture,
+                       const CefPopupFeatures& popup_features, CefWindowInfo& window_info,
+                       CefRefPtr<CefClient>& client, CefBrowserSettings& settings,
+                       CefRefPtr<CefDictionaryValue>& extra_info,
+                       bool* no_javascript_access) override {
+        window_info.SetAsWindowless(0);
+        settings.windowless_frame_rate = 30;
+        return false;
+    }
+
     void OnAfterCreated(CefRefPtr<CefBrowser> browser) override {
         // 登录安全检测之类的弹窗（popup）不能顶替主页面的指针：
         // 它关闭时会把 g_browser 清空，导致之后输入、导航、刷新全部失效

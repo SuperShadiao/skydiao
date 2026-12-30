@@ -564,7 +564,7 @@ public class RenderUtils {
         double dy = pos.y - camera.y;
         double dz = pos.z - camera.z;
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (distance < 0.01) distance = 0.01;
+        if (distance < 10) distance = 10;
 
         FormattedCharSequence text = label.getVisualOrderText();
         float halfWidth = ToolList.mc.font.width(text) / 2f;

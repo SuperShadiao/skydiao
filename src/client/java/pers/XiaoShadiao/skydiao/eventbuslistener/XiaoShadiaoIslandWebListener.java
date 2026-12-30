@@ -140,8 +140,8 @@ public class XiaoShadiaoIslandWebListener extends AbstractListener {
     private void discard(CefBrowser created) {
         if (browser == created) {
             browser = null;
+            WebInputState.setBrowser(null);
         }
-        WebInputState.setBrowser(null);
         try {
             created.close();
         } catch (Throwable t) {
@@ -162,7 +162,7 @@ public class XiaoShadiaoIslandWebListener extends AbstractListener {
     }
 
     /**
-     * 右键木按钮：-20 111 -46 在原神/星穹铁道云游戏页面之间切换，-20 109 -46 刷新当前页面。
+     * 右键木按钮：-20 111 -46 在原神/星穹铁道云游戏页面之间切换，-20 109 -46 重启浏览器（销毁并重新拉起）。
      */
     private boolean onIngameClick(CustomFabricEvents.ClickType clickType) {
         if (clickType != CustomFabricEvents.ClickType.RIGHT) {
@@ -192,12 +192,34 @@ public class XiaoShadiaoIslandWebListener extends AbstractListener {
                 current.navigate(pageUrl);
             }
         } else {
-            CefBrowser current = browser;
-            if (current != null) {
-                current.reload();
-            }
+            restartBrowser();
         }
         return false;
+    }
+
+    /**
+     * 重载按钮：销毁当前浏览器实例并重新拉起一个（renderer 子进程随之重建），
+     * 比页面内 location.reload 更彻底，能清掉卡死的页面状态。
+     * CEF 的 browser 进程就是游戏进程本身，无法单独结束/重启，这里重建的是
+     * browser 实例和它的渲染子进程；profile（Cookie、登录态）保留。
+     */
+    private void restartBrowser() {
+        if (starting) {
+            return;
+        }
+        CefBrowser old = browser;
+        browser = null;
+        started = false;
+        failedUntil = 0L;
+        WebInputState.setBrowser(null);
+        if (old != null) {
+            try {
+                old.close();
+            } catch (Throwable t) {
+                logger.error("重启网页屏幕时关闭旧浏览器失败", t);
+            }
+        }
+        ensureStarted();
     }
 
     private void onCollectSubmits(LevelRenderContext context) {

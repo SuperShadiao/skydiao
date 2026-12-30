@@ -126,8 +126,8 @@ public class ConfigManager {
     public static final BooleanConfigOption autoFishAutoRotation = new BooleanConfigOption("autofishautorotation", true).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
     public static final TimeDelayOption autofishrethrowhookdelay = new TimeDelayOption("autofishrethrowhookdelay", 0).<TimeDelayOption>flagAsMacroFeature().setParent(autoFish);
     public static final BooleanConfigOption autoFishAutoExchangeAirMode = new BooleanConfigOption("autofishautoexchangeairmode", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
-    public static final BooleanConfigOption autoFishAutoDiving = new BooleanConfigOption("autofishautodiving", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
-    public static final DoubleConfigOption autoFishAutoExchangeAirThreshold = new DoubleConfigOption("autofishautoexchangeairthreshold", 0.25).<DoubleConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final BooleanConfigOption autoFishAutoDiving = new BooleanConfigOption("autofishautodiving", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoExchangeAirMode);
+    public static final DoubleConfigOption autoFishAutoExchangeAirThreshold = new DoubleConfigOption("autofishautoexchangeairthreshold", 0.25).<DoubleConfigOption>flagAsMacroFeature().setParent(autoFishAutoExchangeAirMode);
     public static final BooleanConfigOption pfAllowBreak = new BooleanConfigOption("pathfinderallowbreak", false);
     public static final BooleanConfigOption pfAllowPlace = new BooleanConfigOption("pathfinderallowplace", false);
     public static final BooleanConfigOption pfStopWhenTP = new BooleanConfigOption("pathfinderstopwhentp", false);
@@ -278,7 +278,7 @@ public class ConfigManager {
     public static final BooleanConfigOption endIslandDragonESPListener = new BooleanConfigOption("endislanddragonesplistener", true);
     public static final BooleanConfigOption autoPickupPhoneRing = new BooleanConfigOption("autopickupphonering", true);
     public static final BooleanConfigOption autoPlayBeachBall = new BooleanConfigOption("autoplaybeachball", false).flagAsMacroFeature();
-    public static final BooleanConfigOption autoPlayBeachBallAutoStopAt40 = new BooleanConfigOption("autoplaybeachballautostopat40", false).flagAsMacroFeature();
+    public static final BooleanConfigOption autoPlayBeachBallAutoStopAt40 = new BooleanConfigOption("autoplaybeachballautostopat40", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoPlayBeachBall);
     public static final BooleanConfigOption autoCarnivalAutoRestart = new BooleanConfigOption("autocarnivalautorestart", false).flagAsMacroFeature();
     public static final BooleanConfigOption bossDrawESP = new BooleanConfigOption("bossdrawesp", true);
     public static final BooleanConfigOption f7DrawWitherDragonESP = new BooleanConfigOption("f7drawwitherdragonesp", true);
@@ -343,6 +343,15 @@ public class ConfigManager {
     public static final BooleanConfigOption itemPriceTooltip = new BooleanConfigOption("itempricetooltip", true);
     public static final BooleanConfigOption itemMuseumDonateStateTooltip = new BooleanConfigOption("itemmuseumdonatestatetooltip", true);
     public static final BooleanConfigOption accessoryTooltip = new BooleanConfigOption("accessorytooltip", true);
+    public static final BooleanConfigOption enchantTooltip = new BooleanConfigOption("enchanttooltip", true);
+    public static final BooleanConfigOption enchantTooltipRainbow = new BooleanConfigOption("enchanttooltiprainbow", true).setParent(enchantTooltip);
+    public static final BooleanConfigOption enchantTooltipShowMissing = new BooleanConfigOption("enchanttooltipshowmissing", true).setParent(enchantTooltip);
+    public static final ColorConfigOption enchantTooltipGreatColor = new ColorConfigOption("enchanttooltipgreatcolor", 0xFFAA00).setParent(enchantTooltip);
+    public static final ColorConfigOption enchantTooltipGoodColor = new ColorConfigOption("enchanttooltipgoodcolor", 0x5555FF).setParent(enchantTooltip);
+    public static final ColorConfigOption enchantTooltipPoorColor = new ColorConfigOption("enchanttooltippoorcolor", 0xAAAAAA).setParent(enchantTooltip);
+    public static final BooleanConfigOption dungeonItemInfoTooltip = new BooleanConfigOption("dungeoniteminfotooltip", true);
+    public static final BooleanConfigOption dungeonItemQualityTooltip = new BooleanConfigOption("dungeonitemqualitytooltip", true).setParent(dungeonItemInfoTooltip);
+    public static final BooleanConfigOption dungeonItemFloorTooltip = new BooleanConfigOption("dungeonitemfloortooltip", true).setParent(dungeonItemInfoTooltip);
     public static final BooleanConfigOption deployableHUD = new BooleanConfigOption("deployablehud", true);
     public static final BooleanConfigOption statusBars = new BooleanConfigOption("statusbars", true);
     public static final BooleanConfigOption quickNav = new BooleanConfigOption("quicknav", true);
@@ -398,8 +407,16 @@ public class ConfigManager {
     public static final BooleanConfigOption kuudraUseReadyScreen = new BooleanConfigOption("kuudrausereadyscreen", false);
     public static final BooleanConfigOption partyWarpUseReadyScreen = new BooleanConfigOption("partywarpusereadyscreen", false);
     public static final BooleanConfigOption autoFishAutoFlay = new BooleanConfigOption("autofishautoflay", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFish);
-    public static final IntConfigOption autoFishAutoFlayMinUse = new IntConfigOption("autofishautoflayminuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFish);
-    public static final IntConfigOption autoFishAutoFlayMaxUse = new IntConfigOption("autofishautoflaymaxuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFish);
+    public static final IntConfigOption autoFishAutoFlayMinUse = new IntConfigOption("autofishautoflayminuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlay);
+    public static final IntConfigOption autoFishAutoFlayMaxUse = new IntConfigOption("autofishautoflaymaxuse", 1).<IntConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlay);
+    public static final BooleanConfigOption autoFishAutoFlayTimingMode = new BooleanConfigOption("autofishautoflaytimingmode", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlay);
+    public static final BooleanConfigOption autoFishAutoFlayTimingCatch = new BooleanConfigOption("autofishautoflaytimingcatch", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingMode);
+    public static final IntConfigOption autoFishAutoFlayTimingCatchMinTime = new IntConfigOption("autofishautoflaytimingcatchmintime", 10).<IntConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingCatch);
+    public static final IntConfigOption autoFishAutoFlayTimingCatchMaxTime = new IntConfigOption("autofishautoflaytimingcatchmaxtime", 10).<IntConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingCatch);
+    public static final BooleanConfigOption autoFishAutoFlayTimingUseIfBigFishNearby = new BooleanConfigOption("autofishautoflaytiminguseifbigfishnearby", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingCatch);
+    public static final BooleanConfigOption autoFishAutoFlayTimingDisableInParty = new BooleanConfigOption("autofishautoflaytimingdisableinparty", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingMode);
+    public static final BooleanConfigOption autoFishAutoFlayTimingDisableInPartyIfBigFishNearby = new BooleanConfigOption("autofishautoflaytimingdisableinpartyifbigfishnearby", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingDisableInParty);
+    public static final BooleanConfigOption autoFishAutoFlayTimingAlwaysEnableInIsle = new BooleanConfigOption("autofishautoflaytimingalwaysenableinisle", false).<BooleanConfigOption>flagAsMacroFeature().setParent(autoFishAutoFlayTimingMode);
     public static final BooleanConfigOption antiWormFishingBomber = new BooleanConfigOption("antiwormfishingbomber", false);
     public static final BooleanConfigOption customDamageEffect = new BooleanConfigOption("customdamageeffect", false);
     public static final BooleanConfigOption customDamageEffectCompact = new BooleanConfigOption("customdamageeffectcompact", false).setParent(customDamageEffect);
@@ -407,6 +424,10 @@ public class ConfigManager {
     public static final BooleanConfigOption customDamageEffectDontPopText = new BooleanConfigOption("customdamageeffectdontpoptext", false).setParent(customDamageEffect);
     public static final IntConfigOption customDamageEffectCount = new IntConfigOption("customdamageeffectcount", 100).setParent(customDamageEffect);
     public static final BooleanConfigOption isleRescueMissionTracker = new BooleanConfigOption("islerescuemissiontracker", true);
+    public static final BooleanConfigOption dungeonf7DeviceI4Solver = new BooleanConfigOption("dungeonf7devicei4solver", true);
+    public static final BooleanConfigOption kuudraautogfs = new BooleanConfigOption("kuudraautogfs", false);
+    public static final BooleanConfigOption kuudraautogfsenderpearl = new BooleanConfigOption("kuudraautogfsenderpearl", false).setParent(kuudraautogfs);
+    public static final BooleanConfigOption kuudraSupplyESP = new BooleanConfigOption("kuudraupplyesp", true);
 
     // public static final BooleanConfigOption dungeonf7msgbot = new BooleanConfigOption("dungeonf7msgbot", true);
     public static final StringConfigOption dungeonf7msgbotsimonsaysstart = new StringConfigOption("dungeonf7msgbotsimonsaysstart", "Simon Says开始咯!");
@@ -544,7 +565,8 @@ public class ConfigManager {
             )),
             Map.entry("寻路系统", List.of(pfAllowBreak, pfAllowPlace, pfStopWhenTP, pfTimeout, pathfinderallowbreakwhengetslowmining, pfXRay)),
             Map.entry("自动类", List.of(macroReplay, macroReplaySelfCleaning, autoEnchantTableGame, autoHarp,
-                    autoFish, autoFishAutoJump, autoFishAutoMove, autoFishAutoRotation, lotusAtollAutofishKeepJump, autofishrethrowhookdelay, autofishDelayRetraction, autoFishAutoExchangeAirMode, autoFishAutoExchangeAirThreshold, autoFishAutoDiving, autoFishAutoFlay, autoFishAutoFlayMinUse, autoFishAutoFlayMaxUse,
+                    autoFish, autoFishAutoJump, autoFishAutoMove, autoFishAutoRotation, lotusAtollAutofishKeepJump, autofishrethrowhookdelay, autofishDelayRetraction, autoFishAutoExchangeAirMode, autoFishAutoExchangeAirThreshold, autoFishAutoDiving,
+                    autoFishAutoFlay, autoFishAutoFlayMinUse, autoFishAutoFlayMaxUse, autoFishAutoFlayTimingMode, autoFishAutoFlayTimingCatch, autoFishAutoFlayTimingCatchMinTime, autoFishAutoFlayTimingDisableInParty, autoFishAutoFlayTimingDisableInPartyIfBigFishNearby, autoFishAutoFlayTimingAlwaysEnableInIsle,
                     autoDojo, autoDojoControlPredictDist, autoDojoMasteryShootTiming,
                     skyblockriftautodanceroom, autoCarnivalAutoRestart, carnivalAutoFruitDigger, carnivalAutoShootZombie, carnivalAutoShootZombieOffset,
                     skyblockautobloodfiend, skyblockautobloodfiendlowhealth,
@@ -585,8 +607,9 @@ public class ConfigManager {
                     dungeonautogfs, dungeonautogfsleap, dungeonautogfstnt, dungeonautogfsdecoy, dungeonautogfsenderpearl,
 
                     dungeonautoswitchbackitem, resurrectionItemTriggeredTitle,
+                    dungeonItemInfoTooltip, dungeonItemQualityTooltip, dungeonItemFloorTooltip,
                     dungeonAutoCloseChest, dungeonPuzzleHelper, dungeonf7InactiveTerminalRender,
-                    f7TerminalESPTracer, f7ArrowAlignSolver, f7ArrowAlignSolverBlockWrongClicks,
+                    f7TerminalESPTracer, f7ArrowAlignSolver, f7ArrowAlignSolverBlockWrongClicks, dungeonf7DeviceI4Solver,
                     f7SimonSaysSolver, f7SimonSaysSolverBlockWrongClicks, dungeonReviveItemCDRender,
                     dungeonMapHudRender, dungeonMapHudBackgroundAlpha, dungeonMapHudShowName, dungeonMapXray,
                     dungeonTipIfCleared, dungeonTipIfAllSecretFound, dungeonScoreHud, dungeonCryptsHud,
@@ -604,6 +627,7 @@ public class ConfigManager {
                     dungeonUseRagnarock, dungeonUseRagnarockCancelled, dungeonUseRagnarockRecieveDamage,
                     dungeonScore270Msg, dungeonScore300Msg, dungeonLeapMsg
             )),
+            Map.entry("Kuudra", List.of(kuudraautogfs, kuudraautogfsenderpearl, kuudraSupplyESP)),
             Map.entry("rift", List.of(rifttimegunhelper, riftAutoDigMushroom)),
             Map.entry("界面类", List.of(openHud, bossbar, bossbarShowHealth, bossbarAddTargetEntity, bossbarDisplayLimit, bossDrawESP, customBossESPTracer,
 
@@ -615,6 +639,8 @@ public class ConfigManager {
                     handSwingPointOffsetX, handSwingPointOffsetY, handSwingPointOffsetZ,
                     handSwingSpeedMultiplier,
                     itemRarityRender, itemPriceTooltip, itemMuseumDonateStateTooltip, accessoryTooltip, noHurtcam,
+                    enchantTooltip, enchantTooltipRainbow, enchantTooltipShowMissing,
+                    enchantTooltipGreatColor, enchantTooltipGoodColor, enchantTooltipPoorColor,
                     quickNav, openQuickNavConfig, equipmentDisplay,
                     betterStorage, customDamageEffect, customDamageEffectCompact, customDamageEffectCompactAll, customDamageEffectDontPopText, customDamageEffectCount,
                     statusBars, statusBarsShowHealthMax, statusBarsShowManaMax,

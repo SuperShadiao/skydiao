@@ -89,6 +89,16 @@ public final class WebInputState {
         return active && current != null && current.isPointerLocked();
     }
 
+    /**
+     * 让页面退出 pointer lock（长按 Esc、关闭输入界面时用），系统鼠标随之恢复。
+     */
+    static void exitPointerLock() {
+        CefBrowser current = browser;
+        if (current != null && current.isPointerLocked()) {
+            current.exitPointerLock();
+        }
+    }
+
     static void mouseButton(int button, boolean down, double x, double y, int width, int height) {
         CefBrowser current = browser;
         if (!active || current == null) {

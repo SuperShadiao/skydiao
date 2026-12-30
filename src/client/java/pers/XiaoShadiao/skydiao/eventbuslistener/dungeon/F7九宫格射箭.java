@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.IDungeonListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
@@ -49,6 +50,9 @@ public class F7九宫格射箭 extends AbstractListener implements IDungeonListe
     }
 
     private void onLastRender(LevelRenderContext context) {
+        if (!ConfigManager.dungeonf7DeviceI4Solver.getValue()) {
+            return;
+        }
         if (mc.level == null || mc.player == null || !isInCorrectDungeon() || !deviceActiveArea.contains(mc.player.position()) || !mc.player.onGround()) {
             targetDone.clear();
             return;
@@ -78,17 +82,19 @@ public class F7九宫格射箭 extends AbstractListener implements IDungeonListe
     }
 
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
-        BiConsumer<BlockPos, BlockState> consumer = (pos, state) -> {
-            if(targets.contains(pos)) {
-                if(!state.is(Blocks.EMERALD_BLOCK)) {
-                    targetDone.add(pos.immutable());
+        if(isInCorrectDungeon() && ConfigManager.dungeonf7DeviceI4Solver.getValue()) {
+            BiConsumer<BlockPos, BlockState> consumer = (pos, state) -> {
+                if (targets.contains(pos)) {
+                    if (!state.is(Blocks.EMERALD_BLOCK)) {
+                        targetDone.add(pos.immutable());
+                    }
                 }
+            };
+            if (packet instanceof ClientboundBlockUpdatePacket blockUpdatePacket) {
+                consumer.accept(blockUpdatePacket.getPos(), blockUpdatePacket.getBlockState());
+            } else if (packet instanceof ClientboundSectionBlocksUpdatePacket blockUpdatePacket) {
+                blockUpdatePacket.runUpdates(consumer);
             }
-        };
-        if(packet instanceof ClientboundBlockUpdatePacket blockUpdatePacket) {
-            consumer.accept(blockUpdatePacket.getPos(), blockUpdatePacket.getBlockState());
-        } else if(packet instanceof ClientboundSectionBlocksUpdatePacket blockUpdatePacket) {
-            blockUpdatePacket.runUpdates(consumer);
         }
 
         return false;
