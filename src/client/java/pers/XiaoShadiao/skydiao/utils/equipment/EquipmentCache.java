@@ -316,6 +316,11 @@ public final class EquipmentCache implements PlayerProfileStore.ProfileAwareCach
         }
     }
 
+    /** 编码单个物品，需要在世界内调用。 */
+    public static String encodeStack(ItemStack stack) {
+        return encodeStack(stack, ops());
+    }
+
     private static String encodeStack(ItemStack stack, RegistryOps<Tag> ops) {
         Tag tag = ItemStack.CODEC.encodeStart(ops, stack).getOrThrow();
         CompoundTag root = new CompoundTag();
@@ -329,7 +334,7 @@ public final class EquipmentCache implements PlayerProfileStore.ProfileAwareCach
         return Base64.getEncoder().encodeToString(output.toByteArray());
     }
 
-    private static ItemStack decodeStack(String base64) {
+    public static ItemStack decodeStack(String base64) {
         try {
             byte[] bytes = Base64.getDecoder().decode(base64);
             CompoundTag root = NbtIo.readCompressed(

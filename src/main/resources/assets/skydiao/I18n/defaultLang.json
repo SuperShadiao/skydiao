@@ -1686,6 +1686,10 @@
       "configname": "§e背包显示装备",
       "description": "§e在背包界面的盔甲栏左侧显示 4 件装备（项链/斗篷/腰带/手套），点击槽位可打开装备界面"
     },
+    "petslotdisplay": {
+      "configname": "§e背包显示宠物",
+      "description": "§e在装备槽下方显示当前宠物，点击可打开宠物菜单（首次使用请打开一次宠物菜单同步）"
+    },
     "openquicknavconfig": {
       "configname": "§e配置快捷导航",
       "description": "§e点击编辑快捷导航按钮、图标、指令与双击设置"
@@ -1828,6 +1832,19 @@
         "always": "始终",
         "bowinventory": "背包内有弓",
         "bowhand": "手持弓"
+      }
+    },
+    "pethud": {
+      "configname": "§e宠物HUD",
+      "description": "§e显示当前宠物的图标、等级和名称，可在 HUD 编辑器调整位置和大小（首次使用请打开一次宠物菜单同步）"
+    },
+    "pethudhelditem": {
+      "configname": "§e宠物HUD显示宠物物品",
+      "description": "§e设置宠物HUD中宠物物品的显示方式",
+      "options": {
+        "off": "关闭",
+        "name": "名称",
+        "icon": "图标"
       }
     },
     "deployablehud": {

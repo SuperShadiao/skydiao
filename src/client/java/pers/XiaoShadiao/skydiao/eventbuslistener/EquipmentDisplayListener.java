@@ -10,9 +10,10 @@ import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.equipment.EquipmentCache;
 import pers.XiaoShadiao.skydiao.utils.screen.EquipmentSlotWidget;
+import pers.XiaoShadiao.skydiao.utils.screen.PetSlotWidget;
 
 /**
- * 在背包界面盔甲栏左侧显示 4 个装备槽，并持续缓存玩家在 {@code /stats} /
+ * 在背包界面盔甲栏左侧显示 4 个装备槽和 1 个宠物槽，并持续缓存玩家在 {@code /stats} /
  * {@code /equipment} 界面里看到的装备。
  */
 public class EquipmentDisplayListener extends AbstractListener {
@@ -41,6 +42,9 @@ public class EquipmentDisplayListener extends AbstractListener {
         }
         for (int i = 0; i < EquipmentCache.SLOT_COUNT; i++) {
             Screens.getWidgets(screen).add(new EquipmentSlotWidget(inventory, i));
+        }
+        if (ConfigManager.petSlotDisplay.getValue()) {
+            Screens.getWidgets(screen).add(new PetSlotWidget(inventory));
         }
     }
 }

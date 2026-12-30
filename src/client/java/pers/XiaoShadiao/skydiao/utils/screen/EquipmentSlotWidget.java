@@ -19,8 +19,11 @@ import pers.XiaoShadiao.skydiao.utils.equipment.EquipmentCache;
  */
 public class EquipmentSlotWidget extends AbstractWidget {
 
-    private static final int SIZE = 18;
-    private static final Identifier SLOT_TEXTURE = Identifier.withDefaultNamespace("container/slot");
+    static final int SIZE = 18;
+    static final int PANEL_WIDTH = 24;
+    static final int PANEL_TOP = 6;
+    static final int PANEL_HEIGHT = EquipmentCache.SLOT_COUNT * SIZE + 6;
+    static final Identifier SLOT_TEXTURE = Identifier.withDefaultNamespace("container/slot");
 
     private final AbstractContainerScreen<?> parent;
     private final int index;
@@ -74,11 +77,12 @@ public class EquipmentSlotWidget extends AbstractWidget {
      */
     private void renderPanel(GuiGraphicsExtractor graphics) {
         MixinAbstractContainerScreenPosGetter accessor = (MixinAbstractContainerScreenPosGetter) parent;
-        int x0 = accessor.getLeftPos() - 24;
-        int y0 = accessor.getTopPos() + 6;
-        int x1 = accessor.getLeftPos();
-        int y1 = y0 + 4 * 18 + 6;
+        int x0 = accessor.getLeftPos() - PANEL_WIDTH;
+        int y0 = accessor.getTopPos() + PANEL_TOP;
+        drawPanel(graphics, x0, y0, x0 + PANEL_WIDTH, y0 + PANEL_HEIGHT);
+    }
 
+    static void drawPanel(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1) {
         graphics.fill(x0, y0, x1, y1, 0xFFC6C6C6);
         graphics.fill(x0, y0, x1, y0 + 1, 0xFFFFFFFF);
         graphics.fill(x0, y0, x0 + 1, y1, 0xFFFFFFFF);
