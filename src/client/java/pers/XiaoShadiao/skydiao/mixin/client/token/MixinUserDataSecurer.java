@@ -58,7 +58,7 @@ public class MixinUserDataSecurer {
 
     // 尝试覆写所有方法来保证Main入口未被修改。
 
-    @Overwrite @Final
+    @Overwrite
     public static void main(final String[] args) {
         try {
             SharedConstants.tryDetectVersion();

@@ -345,9 +345,16 @@ public class XSDSafeSession extends User {
 
     public <T> MinecraftClient.ServiceResponse<T> execute(String method, URL url, Object body, Class<T> responseType,
                                                           String cachedEtag, Proxy proxy, boolean authenticated) {
-        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
+        // Skip XSDSafeSession's own frames (Mixin splits @Overwrite bodies into method$site$body,
+        // which would otherwise make getCallerClass() return XSDSafeSession instead of the real caller).
+        Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+                .walk(frames -> frames
+                        .map(StackWalker.StackFrame::getDeclaringClass)
+                        .filter(cls -> cls != XSDSafeSession.class)
+                        .findFirst()
+                        .orElse(null));
         if (caller != MinecraftClient.class) {
-            throw new IllegalStateException("Unauthorized caller: " + caller.getName());
+            throw new IllegalStateException("Unauthorized caller: " + (caller == null ? "null" : caller.getName()));
         }
         if (!"https".equalsIgnoreCase(url.getProtocol())) {
             throw new IllegalStateException("Protocol not allowed: " + url.getProtocol());
