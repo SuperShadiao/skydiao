@@ -116,7 +116,7 @@ public class PartyMatchListener extends AbstractListener {
                                 PartyManager.getPartyMembers().stream().map(PartyManager.Member::name).toList(),
                                 List.of(PartyManager.getPartyLeader().name()),
                                 requireIsland,
-                                10000
+                                15000
                         ), confirmResult -> {
                             delayTickExecutor.delayExec(() -> {
                                 if(confirmResult == PartyMatchingConfirmScreen.ConfirmResult.CONFIRM) {
@@ -216,7 +216,7 @@ public class PartyMatchListener extends AbstractListener {
                     pendingSession = null;
                 } else if(!notified) {
                     notified = true;
-                    ToolList.printChatMessage(Component.literal("§a[小沙雕] 当前队伍有新的准备请求, 若你已经准备好, 请前往§e" + currentSession.allowedIslandIDs() + "§a任意一个岛屿进行批准"));
+                    ToolList.printChatMessage(Component.literal("§a[小沙雕] 当前队伍有新的准备请求, 若你已经准备好, 请前往§e" + currentSession.allowedIslandIDs() + "§a任意一个岛屿进行批准. 你也可以直接在组队消息发送r (确认/同意) 或发送nr (取消/拒绝) 进行操作"));
                 }
             } else {
                 pendingShowScreen = null;
@@ -255,7 +255,7 @@ public class PartyMatchListener extends AbstractListener {
                 players,
                 List.of(requesterPlayerName),
                 List.of(),
-                8000
+                10000
         ), (result) -> {
             if(result == PartyMatchingConfirmScreen.ConfirmResult.CONFIRM) {
                 ToolList.printChatMessage(Component.literal("§a[小沙雕] 有人请求你执行warp操作, 且所有人均已同意!"));

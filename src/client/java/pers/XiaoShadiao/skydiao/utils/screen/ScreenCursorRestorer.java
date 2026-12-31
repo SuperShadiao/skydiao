@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.util.Util;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 
 /**
  * 全局记录并恢复鼠标位置。
@@ -26,12 +27,21 @@ public final class ScreenCursorRestorer {
 
     /** 界面关闭/替换前调用：记录当前鼠标位置（窗口像素）。 */
     public static void record(Minecraft minecraft) {
+        if (!ConfigManager.restoreScreenCursor.getValue()) {
+            clear();
+            return;
+        }
         cursorX = minecraft.mouseHandler.xpos();
         cursorY = minecraft.mouseHandler.ypos();
     }
 
     /** setScreen 完成后调用：有新界面弹出时把鼠标放回记录的位置。 */
     public static void afterScreenChange(Minecraft minecraft, boolean hadScreen, Screen screen) {
+        if (!ConfigManager.restoreScreenCursor.getValue()) {
+            clear();
+            nullSince = -1L;
+            return;
+        }
         if (screen == null) {
             if (hadScreen || nullSince < 0L) {
                 nullSince = Util.getMillis();
@@ -51,6 +61,10 @@ public final class ScreenCursorRestorer {
         double x = cursorX;
         double y = cursorY;
         clear();
+        // 窗口未激活（如切到其他程序）时不移动鼠标，避免抢焦点或把光标拽回游戏窗口。
+        if (!minecraft.isWindowActive()) {
+            return;
+        }
         InputConstants.releaseMouse(minecraft.getWindow(), x, y);
         minecraft.mouseHandler.resyncMousePosition();
     }

@@ -99,6 +99,7 @@ public class ConfigManager {
     public static final BooleanConfigOption chocolateFactoryShortcut = new BooleanConfigOption("chocolatefactoryshortcut", false);
     public static final BooleanConfigOption inventoryFilter = new BooleanConfigOption("skyblockinventoryitemfilter", false);
     public static final BooleanConfigOption betterStorage = new BooleanConfigOption("betterstorage", true);
+    public static final BooleanConfigOption restoreScreenCursor = new BooleanConfigOption("restorescreencursor", true);
     public static final BooleanConfigOption reiItems = new BooleanConfigOption("reiitems", true);
     public static final BooleanConfigOption reiGroups = new BooleanConfigOption("reigroups", true);
     public static final BooleanConfigOption reiCrafting = new BooleanConfigOption("reicrafting", true);
@@ -559,7 +560,7 @@ public class ConfigManager {
                     enchantTableSuperPairHelper, enchantedBookPreview, petLevelRender,
                     etherwarpCanWarpPreviewColor, etherwarpCannotWarpPreviewColor, rareDropDetector, etherwarpCanWarpPreviewColorAlpha, etherwarpCannotWarpPreviewColorAlpha,
 
-                    preventMoveAfterDeath,
+                    preventMoveAfterDeath, restoreScreenCursor,
 
                     dungeonUseReadyScreen, kuudraUseReadyScreen, partyWarpUseReadyScreen
             )),

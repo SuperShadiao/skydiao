@@ -200,10 +200,15 @@ public class PartyMatchingConfirmScreen extends Screen {
                 closeScreen(ConfirmResult.TIMEOUT);
             } else {
                 handledNonSkydiaoUser = true;
+                boolean flag = false;
                 for (String playerName : partyMatchingInfo.partyMemberNames()) {
                     if(!OnlinePlayerList.isPlayerNameOnline(playerName)) {
                         flagPlayerConfirm(playerName, true);
+                        flag = true;
                     }
+                }
+                if(flag) {
+                    ToolList.printChatMessage(Component.literal("§a[小沙雕] §e部分不处于小沙雕网络系统的玩家响应超时, 已自动视为同意"));
                 }
             }
         }

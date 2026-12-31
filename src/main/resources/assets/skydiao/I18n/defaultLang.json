@@ -1739,6 +1739,10 @@
       "configname": "§e更好的存储界面",
       "description": "§e用卡片式概览替换 Hypixel 的末影箱/背包容器页面，并缓存打开过的页面内容"
     },
+    "restorescreencursor": {
+      "configname": "§e界面切换保留鼠标位置",
+      "description": "§e关闭界面后若 1 秒内弹出另一个界面，把鼠标放回关闭前的位置，避免被吸到屏幕中心"
+    },
     "auctionbazaarsearch": {
       "configname": "§eBZ/AH 搜索界面",
       "description": "§e打开 Bazaar/拍卖行的搜索告示牌时替换成自定义搜索界面，支持 NEU 物品建议与悬浮预览"

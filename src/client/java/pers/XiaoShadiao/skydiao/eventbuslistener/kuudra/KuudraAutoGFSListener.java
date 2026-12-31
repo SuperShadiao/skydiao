@@ -22,7 +22,7 @@ public class KuudraAutoGFSListener extends AbstractListener {
     public record RequiredItem(String itemId, int requiredCount, int getCount, BooleanSupplier enabled) {}
 
     private static final List<RequiredItem> items = List.of(
-            new RequiredItem("ENDER_PEARL", 10, 6, ConfigManager.kuudraautogfsenderpearl::getValue)
+            new RequiredItem("ENDER_PEARL", 6, 10, ConfigManager.kuudraautogfsenderpearl::getValue)
     );
 
     private final Map<String, RequiredItem> idToItem = Util.make(() -> {

@@ -101,6 +101,9 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     private int mapY;
     /** 「推荐Leap」文字的 y 坐标。 */
     private int recommendLabelY;
+    /** 地图 / 按钮上方的传送提示文字位置。 */
+    private int hintX;
+    private int hintY;
     /** 鼠标悬停到的地图玩家标记。 */
     private UUID hoveredMapPlayer;
     /** 快捷键已经触发过 Leap，防止长按/重复事件连续点槽位。 */
@@ -290,27 +293,33 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
 
         int mapSize = DungeonMapHUD.MAP_SIZE;
         int spacing = mapVisible ? MAP_SPACING : 0;
+        // 顶部提示文字预留一行，避免小屏幕时被挤出屏幕
+        int hintSpace = MC.font.lineHeight + 6;
         mapScale = 1f;
         if (mapVisible) {
             // 屏幕太矮时缩小地图，给下面的按钮和推荐区留出位置
-            int available = height - 16 - gridHeight - reservedBelow - spacing;
+            int available = height - 16 - hintSpace - gridHeight - reservedBelow - spacing;
             if (available < mapSize) {
                 mapScale = Math.max(0.5f, available / (float) mapSize);
                 mapSize = Math.round(DungeonMapHUD.MAP_SIZE * mapScale);
             }
         }
 
-        // 没地图时只按主网格居中，四个按钮横竖居中；有地图时地图+主网格+推荐区整体居中
-        int totalHeight = gridHeight + (mapVisible ? mapSize + spacing + reservedBelow : 0);
+        // 没地图时只按主网格居中，四个按钮横竖居中；有地图时提示+地图+主网格+推荐区整体居中
+        int totalHeight = hintSpace + gridHeight + (mapVisible ? mapSize + spacing + reservedBelow : 0);
         int startY = (height - totalHeight) / 2;
+        hintY = startY + 2;
         if (mapVisible) {
             mapX = (width - mapSize) / 2;
-            mapY = startY;
-            startY += mapSize + spacing;
+            mapY = startY + hintSpace;
+            hintX = mapX + mapSize / 2;
+            startY = mapY + mapSize + spacing;
         } else {
             mapX = 0;
             mapY = 0;
+            hintX = width / 2;
             hoveredMapPlayer = null;
+            startY += hintSpace;
         }
 
         int startX = (width - gridWidth) / 2;
@@ -332,6 +341,10 @@ public class LeapOverlayScreen extends AbstractContainerScreen<ChestMenu> {
     @Override
     public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         // super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+
+        Component hint = Component.literal(mapVisible ? "点击下方按钮或地图玩家头像进行传送" : "点击下方按钮进行传送")
+                .withColor(0xFFAAAAAA);
+        graphics.centeredText(MC.font, hint, hintX, hintY, 0xFFAAAAAA);
 
         Entry buttonHovered = entryAt(mouseX, mouseY);
         if (mapVisible) {
