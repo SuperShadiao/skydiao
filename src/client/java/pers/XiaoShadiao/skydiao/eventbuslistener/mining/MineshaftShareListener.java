@@ -24,11 +24,56 @@ import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.tab.TabReader;
 
 import java.util.*;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MineshaftShareListener extends AbstractMiningListener {
 
-    private static final Object inviteLock = new Object();
+    private static final int MAX_SHAFT_PLAYERS = 4;
+    private static final int MAX_INVITE_BATCH = MAX_SHAFT_PLAYERS - 1;
+
+    private static final long CHAT_ACTION_DELAY_MS = 100L;
+    private static final long PARTY_WARP_COOLDOWN_MS = 5000L;
+    private static final long PARTY_WARP_COOLDOWN_MARGIN_MS = 300L;
+
+    private static final long PARTY_LEAVE_TIMEOUT_MS = 1500L;
+    private static final long PARTY_JOIN_TIMEOUT_MS = 5000L;
+    private static final long PARTY_WARP_TIMEOUT_MS = 3000L;
+    private static final long MINESHAFT_ENTER_TIMEOUT_MS = 2000L;
+    private static final long PARTY_DISBAND_TIMEOUT_MS = 1500L;
+    private static final long SELF_JOIN_INVITE_TIMEOUT_MS = 5000L;
+    private static final long SELF_JOIN_CONFIRM_TIMEOUT_MS = 2000L;
+    private static final long SELF_INVITE_EXPIRE_MS = 60000L;
+
+    private static final String CLOSED_MESSAGE = "The mineshaft entrance has caved in... it doesn't look like anyone else will be able to get in here.";
+
+    private static final String RANK_PREFIX = "(?:\\[[^\\]]*]\\s*)*";
+    private static final String PLAYER_NAME = "[A-Za-z0-9_]+";
+    private static final Pattern PARTY_JOINED_REGEX = Pattern.compile("^\\s*" + RANK_PREFIX + "(?<name>" + PLAYER_NAME + ") joined the party\\.\\s*$");
+    private static final Pattern SELF_JOINED_PARTY_REGEX = Pattern.compile("You have joined .*'s party!");
+    private static final Pattern PARTY_INVITE_REGEX = Pattern.compile(RANK_PREFIX + "(?<name>" + PLAYER_NAME + ") has invited you to join their party!");
+    private static final Pattern PARTY_LEFT_REGEX = Pattern.compile("^\\s*You left the party\\.\\s*$");
+    private static final Pattern NOT_IN_PARTY_REGEX = Pattern.compile("^\\s*You are not (?:currently )?in a party\\.\\s*$");
+    private static final Pattern PARTY_DISBANDED_REGEX = Pattern.compile("has disbanded the party!|The party was disbanded");
+    private static final Pattern WARPED_REGEX = Pattern.compile("^\\s*⚔\\s*" + RANK_PREFIX + "(?<name>" + PLAYER_NAME + ") warped to your instance\\s*$");
+    private static final Pattern ON_SERVER_REGEX = Pattern.compile("^\\s*✮\\s*" + RANK_PREFIX + "(?<name>" + PLAYER_NAME + ") is on your server\\s*$");
+    private static final Pattern NOT_ALLOWED_REGEX = Pattern.compile("^\\s*✖\\s*" + RANK_PREFIX + "(?<name>" + PLAYER_NAME + ") is not allowed on your server!\\s*$");
+    private static final Pattern ENTERED_MINESHAFT_REGEX = Pattern.compile("^\\s*⛏\\s*(?<name>" + PLAYER_NAME + ") entered the mineshaft!\\s*$");
+    private static final Pattern WARP_COOLDOWN_REGEX = Pattern.compile("Please wait 5 seconds between SkyBlock warps!");
+
+    private final ReentrantLock partyLock = new ReentrantLock();
+    private final BlockingQueue<String> chatQueue = new LinkedBlockingQueue<>();
+    private final AtomicInteger chatCaptureCount = new AtomicInteger();
+    private final Set<String> shaftOccupants = ConcurrentHashMap.newKeySet();
+    private final Map<String, Long> recentPartyInvites = new ConcurrentHashMap<>();
 
     private final Map<Long, String> availableShaftPlayerNames = new HashMap<>();
     public Queue<String> playerList = new ConcurrentLinkedDeque<>();
@@ -43,10 +88,13 @@ public class MineshaftShareListener extends AbstractMiningListener {
     private MineshaftType currentShaftType;
     private boolean isShaftTypeCorpseInited;
 
-    private boolean allowShare;
-    private boolean mineshaftClosed;
+    private volatile boolean allowShare;
+    private volatile boolean mineshaftClosed;
+    private volatile boolean inParty;
+    private volatile boolean wasInMineshaft;
+    private volatile long lastPartyWarpAt;
 
-    private boolean inviteThreadRunning;
+    private volatile boolean inviteThreadRunning;
 
     enum CorpseType {
         UMBER("§6"),
@@ -208,8 +256,10 @@ public class MineshaftShareListener extends AbstractMiningListener {
 
                 if(mineshaftClosed) {
                     sendMineshaftSharePacket("REJECT_" + p.sender + "_" + selfName + ": Mineshaft入口已关闭! 无法加入!");
-                } else if(!allowShare) {
+                } else if(!allowShare || !ConfigManager.mineshaftSharing.getValue()) {
                     sendMineshaftSharePacket("REJECT_" + p.sender + "_" + selfName + ": 人家没有发现Mineshaft, 或者不愿意分享给你!");
+                } else if(remainingSlots() <= 0) {
+                    sendMineshaftSharePacket("REJECT_" + p.sender + "_" + selfName + ": Mineshaft已满员! 无法加入!");
                 } else {
                     ToolList.printChatMessage(Component.literal("§a[XSD§bMS§a] §a玩家§e" + p.sender + "§a请求加入§bMineshaft§a!"));
                     playerList.add(p.sender);
@@ -219,14 +269,7 @@ public class MineshaftShareListener extends AbstractMiningListener {
                 String message = p.message.replace("REJECT_" + selfName + "_", "");
                 ToolList.printChatMessage(Component.literal("§a[XSD§bMS§a] §c" + message));
             } else if(p.message.equals("100_" + selfName)) {
-                if(!inviteThreadRunning) runCommand("/p leave");
-                new Thread(() -> {
-                    synchronized (inviteLock) {
-                        try { Thread.sleep(1000 + ToolList.getInstance().random.nextInt(500)); } catch (InterruptedException e) {}
-                        runCommand("/p join " + p.sender);
-                        try { Thread.sleep(1500); } catch (InterruptedException e) {}
-                    }
-                }).start();
+                joinOtherParty(p.sender);
             }
         }
 
@@ -238,19 +281,100 @@ public class MineshaftShareListener extends AbstractMiningListener {
 
     public void worldUnload(Minecraft mc, ClientLevel clientLevel) {
         mineshaftClosed = false;
-        if(isInMineshaft()) allowShare = false;
+        if (wasInMineshaft) {
+            allowShare = false;
+            shaftOccupants.clear();
+        }
+        wasInMineshaft = false;
         inMineshaftDebug = false;
         isShaftTypeCorpseInited = false;
         currentShaftType = null;
         corpses.clear();
     }
 
+    private void trackPartyState(String message) {
+        Matcher inviteMatcher = PARTY_INVITE_REGEX.matcher(message);
+        if (inviteMatcher.find()) {
+            recentPartyInvites.put(inviteMatcher.group("name"), System.currentTimeMillis());
+        }
+        Matcher joinedMatcher = PARTY_JOINED_REGEX.matcher(message);
+        if (joinedMatcher.matches()) {
+            inParty = true;
+            addOccupant(joinedMatcher.group("name"));
+        } else if (SELF_JOINED_PARTY_REGEX.matcher(message).find()) {
+            inParty = true;
+        } else if (PARTY_LEFT_REGEX.matcher(message).matches()
+                || NOT_IN_PARTY_REGEX.matcher(message).matches()
+                || PARTY_DISBANDED_REGEX.matcher(message).find()) {
+            inParty = false;
+        }
+    }
+
+    private void trackShaftOccupant(String message) {
+        Matcher matcher = ENTERED_MINESHAFT_REGEX.matcher(message);
+        if (matcher.matches()) {
+            addOccupant(matcher.group("name"));
+        }
+    }
+
+    private void addOccupant(String name) {
+        String selfName = mc.getUser().getName();
+        if (!name.equalsIgnoreCase(selfName)) {
+            shaftOccupants.add(name.toLowerCase(Locale.ROOT));
+        }
+    }
+
+    private int remainingSlots() {
+        return Math.max(0, MAX_INVITE_BATCH - shaftOccupants.size());
+    }
+
+    private void rejectQueuedFull() {
+        String selfName = mc.getUser().getName();
+        String player;
+        while ((player = playerList.poll()) != null) {
+            sendMineshaftSharePacket("REJECT_" + player + "_" + selfName + ": Mineshaft已满员! 无法加入!");
+        }
+    }
+
+
+    private void beginChatCapture() {
+        if (chatCaptureCount.getAndIncrement() == 0) drainChat();
+    }
+
+    private void endChatCapture() {
+        if (chatCaptureCount.decrementAndGet() == 0) drainChat();
+    }
+
+    private void drainChat() {
+        chatQueue.clear();
+    }
+
+    private String awaitChat(long timeoutMs, Predicate<String> predicate) {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (true) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) return null;
+            String message;
+            try {
+                message = chatQueue.poll(remaining, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                return null;
+            }
+            if (message == null) return null;
+            if (predicate.test(message)) return message;
+        }
+    }
+
     public void onChat(Component component, boolean b) {
         String message = ToolList.getInstance().deleteColorCode(component.getString());
 
-        if(message.matches("MINESHAFT! A Mineshaft portal spawned nearby!(.*)")) {
+        trackPartyState(message);
+        trackShaftOccupant(message);
+        if (chatCaptureCount.get() > 0) chatQueue.offer(message);
+
+        if(message.startsWith("MINESHAFT! A Mineshaft portal spawned nearby!")) {
             flagFoundShaft();
-        } else if(message.equals("The mineshaft entrance has caved in... it doesn't look like anyone else will be able to get in here.")) {
+        } else if(message.trim().equals(CLOSED_MESSAGE)) {
             mineshaftClosed = true;
         } else if(message.contains("[SkyDiao] [ANNOUNCE] ")) {
             ToolList.addThreadedTask(() -> {
@@ -275,6 +399,7 @@ public class MineshaftShareListener extends AbstractMiningListener {
         if(ConfigManager.mineshaftSharing.getValue()) {
             allowShare = true;
             playerList.clear();
+            shaftOccupants.clear();
             // sendMineshaftSharePacket("0");
             ToolList.printChatMessage(Component.literal("§a[XSD§bMS§a] §a你的§bGlacite Mineshaft§a已被广播!"));
         } else {
@@ -289,7 +414,12 @@ public class MineshaftShareListener extends AbstractMiningListener {
     }
 
     public void onTick(Minecraft mc) {
-        if(!inviteThreadRunning && !mineshaftClosed && isInMineshaft()) {
+        wasInMineshaft = isInMineshaft();
+        if (!ConfigManager.mineshaftSharing.getValue()) {
+            allowShare = false;
+            playerList.clear();
+        }
+        if(!inviteThreadRunning && !mineshaftClosed && isInMineshaft() && allowShare) {
             interrupt();
         }
 
@@ -318,7 +448,7 @@ public class MineshaftShareListener extends AbstractMiningListener {
 
             if(currentShaftType != null && ((!corpses.isEmpty() && tempCorpses.equals(corpses)) || currentShaftType == MineshaftType.FAIR_1)) {
                 isShaftTypeCorpseInited = true;
-                if(allowShare) {
+                if(allowShare && ConfigManager.mineshaftSharing.getValue()) {
                     JsonObject object = new JsonObject();
                     object.addProperty("shaft", currentShaftType.name());
                     JsonArray cs = new JsonArray();
@@ -352,90 +482,224 @@ public class MineshaftShareListener extends AbstractMiningListener {
 
     private void executeThread() {
         inviteThreadRunning = true;
-
-        while(!mineshaftClosed && isInMineshaft()) {
-            if(!playerList.isEmpty()) {
-
-                runCommand("/p leave");
-                try { Thread.sleep(1000); } catch (InterruptedException e) {}
-
-                while(!mineshaftClosed && isInMineshaft()) {
-                    if(!playerList.isEmpty()) {
-                        String player;
-                        List<String> inviteList = new ArrayList<>();
-                        while(true) {
-                            player = playerList.poll();
-                            if(player != null) {
-                                inviteList.add(player);
-                            }
-                            if(player == null || inviteList.size() >= 5) {
-
-                                synchronized (inviteLock) {
-                                    runCommand("/p invite " + String.join(" ", inviteList));
-                                    for(String p : inviteList) {
-                                        sendMineshaftSharePacket("100_" + p);
-                                    }
-                                    inviteList.clear();
-
-                                    if(player != null) {
-                                        try { Thread.sleep(1600); } catch (InterruptedException e) {}
-                                    } else {
-                                        break;
-                                    }
-                                }
-
-                            }
-                        }
-                        try { Thread.sleep(3300); } catch (InterruptedException e) {}
-
-                        boolean isLeaveEarly = false;
-                        if (isInMineshaft()) {
-                            runCommand("/p warp");
-                            String announceMsg = ConfigManager.mineshaftShareAnnounce.getValue().trim();
-                            if (announceMsg.isEmpty()) {
-                                try {
-                                    Thread.sleep(5500);
-                                } catch (InterruptedException e) {
-                                }
-                            } else {
-                                try {
-                                    Thread.sleep(4500);
-                                } catch (InterruptedException e) {
-                                }
-                                runCommand("/pc [SkyDiao] [ANNOUNCE] " + announceMsg);
-                                try {
-                                    Thread.sleep(1000);
-                                } catch (InterruptedException e) {
-                                }
-                            }
-                            if(isInMineshaft()) {
-                                runCommand("/p warp");
-                                try {
-                                    Thread.sleep(1500);
-                                } catch (InterruptedException e) {
-                                }
-                            } else isLeaveEarly = true;
-                        } else isLeaveEarly = true;
-
-                        if(isLeaveEarly) {
-                            try {
-                                Thread.sleep(1000);
-                            } catch (InterruptedException e) {
-                            }
-                            runCommand("/pc [SkyDiao] 由于我不小心提前离开了Mineshaft, 后续的warp无法进行");
-                            try {
-                                Thread.sleep(1000);
-                            } catch (InterruptedException e) {
-                            }
-                        }
-                        runCommand("/p disband");
+        beginChatCapture();
+        try {
+            while (!mineshaftClosed && isInMineshaft() && allowShare) {
+                if (playerList.isEmpty()) {
+                    drainChat();
+                    Thread.sleep(150L);
+                    continue;
+                }
+                int slots = remainingSlots();
+                if (slots <= 0) {
+                    rejectQueuedFull();
+                    continue;
+                }
+                List<String> batch = new ArrayList<>();
+                while (batch.size() < slots) {
+                    String player = playerList.poll();
+                    if (player == null) break;
+                    if (batch.stream().noneMatch(p -> p.equalsIgnoreCase(player))) batch.add(player);
+                }
+                if (!batch.isEmpty()) {
+                    partyLock.lock();
+                    try {
+                        serveBatch(batch);
+                    } finally {
+                        partyLock.unlock();
                     }
-                    try { Thread.sleep(500); } catch (InterruptedException e) {}
                 }
             }
-            try { Thread.sleep(500); } catch (InterruptedException e) {}
+        } catch (InterruptedException ignored) {
+        } finally {
+            endChatCapture();
+            inviteThreadRunning = false;
         }
-        inviteThreadRunning = false;
+    }
+
+    private void serveBatch(List<String> batch) throws InterruptedException {
+        if (inParty) leaveParty();
+        drainChat();
+        runCommand("/p invite " + String.join(" ", batch));
+        for (String player : batch) {
+            sendMineshaftSharePacket("100_" + player);
+        }
+
+        Set<String> joined = new LinkedHashSet<>();
+        awaitChat(PARTY_JOIN_TIMEOUT_MS, message -> {
+            Matcher matcher = PARTY_JOINED_REGEX.matcher(message);
+            if (!matcher.matches()) return false;
+            String name = matcher.group("name");
+            for (String player : batch) {
+                if (player.equalsIgnoreCase(name)) {
+                    joined.add(player);
+                }
+            }
+            return joined.size() == batch.size();
+        });
+        if (joined.isEmpty()) return;
+
+        Thread.sleep(CHAT_ACTION_DELAY_MS);
+        if (!isInMineshaft()) {
+            runCommand("/pc [SkyDiao] 由于我不小心提前离开了Mineshaft, 后续的warp无法进行");
+            Thread.sleep(300L);
+            disbandParty();
+            return;
+        }
+
+        Set<String> warpPending = new HashSet<>(joined);
+        Set<String> warpedNames = new HashSet<>();
+        warpParty();
+        awaitWarpResults(joined, warpPending, warpedNames);
+        if (!warpPending.isEmpty()) {
+            drainChat();
+            warpParty();
+            awaitWarpResults(joined, warpPending, warpedNames);
+        }
+
+        Set<String> enterPending = new HashSet<>(warpedNames);
+        if (!enterPending.isEmpty()) {
+            awaitChat(MINESHAFT_ENTER_TIMEOUT_MS, message -> {
+                Matcher matcher = ENTERED_MINESHAFT_REGEX.matcher(message);
+                if (!matcher.matches()) return false;
+                String name = matcher.group("name");
+                enterPending.removeIf(n -> n.equalsIgnoreCase(name));
+                return enterPending.isEmpty();
+            });
+        }
+
+        Thread.sleep(CHAT_ACTION_DELAY_MS);
+        String announceMsg = ConfigManager.mineshaftShareAnnounce.getValue().trim();
+        if (!announceMsg.isEmpty() && isInMineshaft()) {
+            runCommand("/pc [SkyDiao] [ANNOUNCE] " + announceMsg);
+        }
+
+        disbandParty();
+    }
+
+    private void warpParty() throws InterruptedException {
+        long elapsed = System.currentTimeMillis() - lastPartyWarpAt;
+        if (lastPartyWarpAt > 0 && elapsed < PARTY_WARP_COOLDOWN_MS) {
+            Thread.sleep(PARTY_WARP_COOLDOWN_MS - elapsed + PARTY_WARP_COOLDOWN_MARGIN_MS);
+        }
+        runCommand("/p warp");
+        lastPartyWarpAt = System.currentTimeMillis();
+    }
+
+    private void awaitWarpResults(Set<String> members, Set<String> pending, Set<String> warped) {
+        awaitChat(PARTY_WARP_TIMEOUT_MS, message -> {
+            if (WARP_COOLDOWN_REGEX.matcher(message).find()) return true;
+            String name = null;
+            boolean isWarped = false;
+            boolean isOnServer = false;
+            Matcher matcher = WARPED_REGEX.matcher(message);
+            if (matcher.matches()) {
+                name = matcher.group("name");
+                isWarped = true;
+            }
+            if (name == null) {
+                matcher = ON_SERVER_REGEX.matcher(message);
+                if (matcher.matches()) {
+                    name = matcher.group("name");
+                    isOnServer = true;
+                }
+            }
+            if (name == null) {
+                matcher = NOT_ALLOWED_REGEX.matcher(message);
+                if (matcher.matches()) {
+                    name = matcher.group("name");
+                }
+            }
+            if (name == null) return false;
+            String matchedName = name;
+            String member = null;
+            for (String m : members) {
+                if (m.equalsIgnoreCase(matchedName)) {
+                    member = m;
+                    break;
+                }
+            }
+            if (member == null) return false;
+            String finalMember = member;
+            pending.removeIf(n -> n.equalsIgnoreCase(finalMember));
+            if (isWarped) warped.add(finalMember);
+            if (isOnServer) addOccupant(finalMember);
+            return pending.isEmpty();
+        });
+    }
+
+    private void leaveParty() throws InterruptedException {
+        drainChat();
+        runCommand("/p leave");
+        boolean done = awaitChat(PARTY_LEAVE_TIMEOUT_MS, message ->
+                PARTY_LEFT_REGEX.matcher(message).matches() || NOT_IN_PARTY_REGEX.matcher(message).matches()) != null;
+        if (done) {
+            Thread.sleep(CHAT_ACTION_DELAY_MS);
+        } else {
+            inParty = false;
+        }
+    }
+
+    private void disbandParty() throws InterruptedException {
+        if (!inParty) return;
+        drainChat();
+        runCommand("/p disband");
+        boolean done = awaitChat(PARTY_DISBAND_TIMEOUT_MS, message ->
+                PARTY_DISBANDED_REGEX.matcher(message).find()) != null;
+        if (done) {
+            Thread.sleep(CHAT_ACTION_DELAY_MS);
+        } else {
+            inParty = false;
+        }
+    }
+
+
+    private void joinOtherParty(String sender) {
+        allowShare = false;
+        playerList.clear();
+        new Thread(() -> {
+            try {
+                partyLock.lock();
+                try {
+                    beginChatCapture();
+                    try {
+                        if (inParty) leaveParty();
+                        drainChat();
+                        boolean invited = takeRecentInvite(sender) || awaitChat(SELF_JOIN_INVITE_TIMEOUT_MS, message -> {
+                            Matcher matcher = PARTY_INVITE_REGEX.matcher(message);
+                            return matcher.find() && matcher.group("name").equalsIgnoreCase(sender);
+                        }) != null;
+                        if (invited) {
+                            Thread.sleep(CHAT_ACTION_DELAY_MS);
+                            runCommand("/p join " + sender);
+                            awaitChat(SELF_JOIN_CONFIRM_TIMEOUT_MS, message ->
+                                    SELF_JOINED_PARTY_REGEX.matcher(message).find());
+                        }
+                    } finally {
+                        endChatCapture();
+                    }
+                } finally {
+                    partyLock.unlock();
+                }
+            } catch (InterruptedException ignored) {
+            } catch (Exception e) {
+                logger.error("mineshaft join party thread error", e);
+            }
+        }, "XSD-MineshaftJoin").start();
+    }
+
+    private boolean takeRecentInvite(String name) {
+        long now = System.currentTimeMillis();
+        String key = null;
+        for (String k : recentPartyInvites.keySet()) {
+            if (k.equalsIgnoreCase(name)) {
+                key = k;
+                break;
+            }
+        }
+        if (key == null) return false;
+        Long time = recentPartyInvites.remove(key);
+        return time != null && now - time <= SELF_INVITE_EXPIRE_MS;
     }
 
     public boolean isInMineshaft() {
