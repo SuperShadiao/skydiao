@@ -80,7 +80,10 @@ public class TheMixinPlugin implements IMixinConfigPlugin {
                 throw new IllegalStateException("Mixin " + mixinClassName + " lost @Overwrite "
                         + mixinMethod.name + mixinMethod.desc + " in " + targetClassName + " (owner=" + owner + ")");
             }
-            if (Annotations.getVisible(targetMethod, Final.class) == null) {
+            // Only require @Final when the mixin method itself declares it; `main` is
+            // intentionally left injectable so other mods (e.g. NoammAddons) can @Inject.
+            if (Annotations.getVisible(mixinMethod, Final.class) != null
+                    && Annotations.getVisible(targetMethod, Final.class) == null) {
                 throw new IllegalStateException("Mixin " + mixinClassName + " @Overwrite "
                         + mixinMethod.name + mixinMethod.desc + " in " + targetClassName + " is missing @Final");
             }
