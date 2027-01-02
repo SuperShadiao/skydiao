@@ -67,13 +67,14 @@ public class MacroManagerListener extends AbstractListener {
 
     public static final File recordDir = new File(new File(mc.gameDirectory, "screenshots"), "xsd_alert_macro_check");
 
-    private boolean isRecording = false;
+    private volatile boolean isRecording;
+    private volatile int recordingId;
     private final AnimatedGifEncoder gifEncoder = new AnimatedGifEncoder();
     private File currentRecordInstance = new File(recordDir, String.valueOf(System.currentTimeMillis()));
     private int recordCycleDelay = 0;
     private int recordInstanceCycle = 0;
     private int recordIndex = 0;
-    private int recordMoreFrame = 0;
+    private volatile int recordMoreFrame;
     private static final BigInteger MAX_RECORD_SIZE = new BigInteger("10737418240");
     private long lastFrameTime = System.currentTimeMillis();
 
@@ -222,97 +223,103 @@ public class MacroManagerListener extends AbstractListener {
                 ToolList.printChatMessage(Component.literal("§a[小沙雕] §c⚠ 警告: 你不能在Macro工作的时候最小化窗口!"));
             }
         }
-        if(!isRecording && enabledRecord()) {
-            recordCycleDelay = 0;
-            recordMoreFrame = Math.max(80, recordMoreFrame);
-            recordIndex = 0;
-            isRecording = true;
-            frameTasks.offer(() -> {
-                if (ConfigManager.macroReplaySelfCleaning.getValue()) {
-                    currentRecordInstance = new File(recordDir, String.valueOf(recordInstanceCycle));
-                    recordInstanceCycle++;
-                    if(recordInstanceCycle > 19) {
-                        recordInstanceCycle = 0;
-                    }
-                    try {
-                        FileUtils.deleteDirectory(currentRecordInstance);
-                    } catch (Throwable e) {
-                        logger.catching(e);
-                    }
-                } else {
-                    currentRecordInstance = new File(recordDir, String.valueOf(System.currentTimeMillis()));
-                }
-
-                currentRecordInstance.mkdirs();
-                try {
-                    gifEncoder.start(new FileOutputStream(new File(currentRecordInstance, recordIndex + ".gif")));
-                } catch (FileNotFoundException e) {
-                    throw new RuntimeException(e);
-                }
-                gifEncoder.setDelay(500);
-                ToolList.printChatMessage(Component.literal("§a[小沙雕] §a任意脚本已启动, 实时回放已开始录制"));
-                ToolList.printChatMessage(Component.literal("§a[小沙雕] §e警告: 若客户端发生严重卡顿, 可能你的设备不是很好, 请前往设置的自动类关闭即时回放!"));
-            });
-        } else if(isRecording && !enabledRecord()) {
-            if(recordMoreFrame > 0) {
-                recordMoreFrame--;
-            } else {
-                frameTasks.offer(() -> {
-                    gifEncoder.finish();
-
-                    BigInteger size = FileUtils.sizeOfDirectoryAsBigInteger(recordDir);
-
-                    Style style = Style.EMPTY
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("点击这里打开文件夹")))
-                            .withClickEvent(new ClickEvent.OpenFile(recordDir));
-                    if(isRecording) {
-                        ToolList.printChatMessage(Component.literal("§a[小沙雕] §e当前没有脚本在工作, 实时回放已停止录制. 点击这里可打开文件夹").withStyle(style));
-
-                        if (size.compareTo(MAX_RECORD_SIZE) > 0) {
-                            String byteString = ToolList.getInstance().numberToByteString(size);
-                            ToolList.printChatMessage(Component.literal("§a[小沙雕] §c当前Macro回放文件夹已超过10GB (当前" + byteString + "), 你可以§e点击这里§c来按照时间顺序清理").withStyle(style));
-                            ToolList.printChatMessage(Component.literal("§a[小沙雕] §c提示: 现在可以在设置打开自动清理, 会按照顺序自动删除回放 (如果回放因为下次脚本启动被误删除, 后果自己承担)").withStyle(style));
-                        }
-                    }
-
-                    isRecording = false;
-                });
-            }
-        }
-
-        if(isRecording || recordMoreFrame > 0) {
-            if(frameTasks.remainingCapacity() > 1) {
-                ScreenshotUtils.captureFramebuffer(mc.gameRenderer.mainRenderTarget(), frame -> {
-                    int delay = Math.clamp(System.currentTimeMillis() - lastFrameTime, 1, 750);
-                    if (frameTasks.offer(() -> {
-                        BufferedImage bi = frame.toBufferedImage();
-
-                        gifEncoder.setDelay(delay);
-                        gifEncoder.addFrame(bi);
-
-                        recordCycleDelay += delay;
-                        if (recordCycleDelay >= 10000) {
-                            recordCycleDelay = 0;
-                            recordIndex++;
-                            gifEncoder.finish();
-                            try {
-                                gifEncoder.start(new FileOutputStream(new File(currentRecordInstance, recordIndex + ".gif")));
-                            } catch (FileNotFoundException e) {
-                            }
-                            gifEncoder.setDelay(100);
-
-                            new File(currentRecordInstance, (recordIndex - 5) + ".gif").delete();
-                        }
-                    })) {
-                        lastFrameTime = System.currentTimeMillis();
-                    }
-                });
-            }
-        }
+        updateReplay(mc);
     }
 
-    private boolean enabledRecord() {
-        return ConfigManager.macroReplay.getValue() && !activeMacros.isEmpty();
+    private void updateReplay(Minecraft mc) {
+        boolean enabled = ConfigManager.macroReplay.getValue();
+        boolean running = enabled && !activeMacros.isEmpty();
+        // 仅脚本自然结束时保留尾帧，手动关闭立即停止申请截图。
+        if (!enabled || (!running && !isRecording)) recordMoreFrame = 0;
+        if (!isRecording && running) {
+            if (!frameTasks.offer(this::startRecording)) return;
+            recordingId++;
+            isRecording = true;
+            recordMoreFrame = Math.max(80, recordMoreFrame);
+        } else if (isRecording && !running) {
+            if (recordMoreFrame > 0) {
+                recordMoreFrame--;
+            } else {
+                // 队列已满时下一 tick 重试，成功后只收尾一次。
+                if (frameTasks.offer(this::finishRecording)) isRecording = false;
+                return;
+            }
+        }
+
+        if (!enabled || !isRecording || frameTasks.remainingCapacity() <= 1) return;
+        int session = recordingId;
+        ScreenshotUtils.captureFramebuffer(mc.gameRenderer.mainRenderTarget(), frame -> {
+            if (!isRecording || recordingId != session || !ConfigManager.macroReplay.getValue()) return;
+            int delay = Math.clamp(System.currentTimeMillis() - lastFrameTime, 1, 750);
+            if (frameTasks.offer(() -> {
+                BufferedImage bi = frame.toBufferedImage();
+
+                gifEncoder.setDelay(delay);
+                gifEncoder.addFrame(bi);
+
+                recordCycleDelay += delay;
+                if (recordCycleDelay >= 10000) {
+                    recordCycleDelay = 0;
+                    recordIndex++;
+                    gifEncoder.finish();
+                    try {
+                        gifEncoder.start(new FileOutputStream(new File(currentRecordInstance, recordIndex + ".gif")));
+                    } catch (FileNotFoundException e) {
+                    }
+                    gifEncoder.setDelay(100);
+
+                    new File(currentRecordInstance, (recordIndex - 5) + ".gif").delete();
+                }
+            })) {
+                lastFrameTime = System.currentTimeMillis();
+            }
+        });
+    }
+
+    private void startRecording() {
+        recordCycleDelay = 0;
+        recordIndex = 0;
+        if (ConfigManager.macroReplaySelfCleaning.getValue()) {
+            currentRecordInstance = new File(recordDir, String.valueOf(recordInstanceCycle));
+            recordInstanceCycle++;
+            if(recordInstanceCycle > 19) {
+                recordInstanceCycle = 0;
+            }
+            try {
+                FileUtils.deleteDirectory(currentRecordInstance);
+            } catch (Throwable e) {
+                logger.catching(e);
+            }
+        } else {
+            currentRecordInstance = new File(recordDir, String.valueOf(System.currentTimeMillis()));
+        }
+
+        currentRecordInstance.mkdirs();
+        try {
+            gifEncoder.start(new FileOutputStream(new File(currentRecordInstance, recordIndex + ".gif")));
+        } catch (FileNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+        gifEncoder.setDelay(500);
+        ToolList.printChatMessage(Component.literal("§a[小沙雕] §a任意脚本已启动, 实时回放已开始录制"));
+        ToolList.printChatMessage(Component.literal("§a[小沙雕] §e警告: 若客户端发生严重卡顿, 可能你的设备不是很好, 请前往设置的自动类关闭即时回放!"));
+    }
+
+    private void finishRecording() {
+        gifEncoder.finish();
+
+        BigInteger size = FileUtils.sizeOfDirectoryAsBigInteger(recordDir);
+
+        Style style = Style.EMPTY
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("点击这里打开文件夹")))
+                .withClickEvent(new ClickEvent.OpenFile(recordDir));
+        ToolList.printChatMessage(Component.literal("§a[小沙雕] §e实时回放已停止录制. 点击这里可打开文件夹").withStyle(style));
+
+        if (size.compareTo(MAX_RECORD_SIZE) > 0) {
+            String byteString = ToolList.getInstance().numberToByteString(size);
+            ToolList.printChatMessage(Component.literal("§a[小沙雕] §c当前Macro回放文件夹已超过10GB (当前" + byteString + "), 你可以§e点击这里§c来按照时间顺序清理").withStyle(style));
+            ToolList.printChatMessage(Component.literal("§a[小沙雕] §c提示: 现在可以在设置打开自动清理, 会按照顺序自动删除回放 (如果回放因为下次脚本启动被误删除, 后果自己承担)").withStyle(style));
+        }
     }
 
     private final ArrayBlockingQueue<Runnable> frameTasks = new ArrayBlockingQueue<>(3);
