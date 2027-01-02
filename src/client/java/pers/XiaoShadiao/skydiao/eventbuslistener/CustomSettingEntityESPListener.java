@@ -33,6 +33,8 @@ public class CustomSettingEntityESPListener extends AbstractListener {
     }
 
     private void onLastRender(LevelRenderContext context) {
+        if (entries.isEmpty() && tempEntries.isEmpty()) return;
+
         RenderUtils.WorldRender wrLine = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.THROUGH_WALLS_LINE);
 
         for (Entity entity : mc.level.entitiesForRendering()) {
