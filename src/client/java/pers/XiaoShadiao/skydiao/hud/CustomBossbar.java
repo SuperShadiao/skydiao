@@ -59,10 +59,17 @@ public class CustomBossbar extends XSDHUD {
     public static final Pattern HIT_PATTERN = Pattern.compile("\\d+(?= Hit)");
 
     private List<UUID> eventBossbars = new ArrayList<>();
+    private boolean hasTrackedTargets;
 
     @Override
     public void runRegister() {
-        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, (bossBar) -> ConfigManager.bossbar.getValue() ? this : bossBar);
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, vanilla -> (graphics, tick) -> {
+            if (ConfigManager.bossbar.getValue()) {
+                extractRenderState(graphics, tick);
+            } else {
+                vanilla.extractRenderState(graphics, tick);
+            }
+        });
         ClientTickEvents.START_CLIENT_TICK.register(this::onClientTick);
         AttackEntityCallback.EVENT.register(this::onAttackEntity);
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(this::onWorldUnload);
@@ -71,7 +78,8 @@ public class CustomBossbar extends XSDHUD {
     }
 
     private boolean onMouseClick(long windowsHandler, CustomFabricEvents.ClickType clickType, int state) {
-        if(ConfigManager.bossbarAddTargetEntity.getValue() && mc.gui.screen() == null && mc.player != null && clickType == CustomFabricEvents.ClickType.RIGHT && state == 1) {
+        if (clickType == CustomFabricEvents.ClickType.RIGHT && state == 1 && mc.gui.screen() == null
+                && mc.player != null && mc.level != null && tracksTargets()) {
             if(小沙雕没有神剑_咕咕嘎嘎()) {
                 Vec3 thisPos = mc.player.position();
                 Vec3 forward = thisPos.add(mc.player.getForward().multiply(10, 10, 10));
@@ -121,8 +129,18 @@ public class CustomBossbar extends XSDHUD {
     }
 
     private void onWorldUnload(Minecraft mc, ClientLevel level) {
-        animationMap.clear();
+        clearAnimations();
         unloadBossBar();
+    }
+
+    private void clearAnimations() {
+        animationMap.clear();
+        eventBossbars.clear();
+        hasTrackedTargets = false;
+    }
+
+    private boolean tracksTargets() {
+        return ConfigManager.bossbar.getValue() && ConfigManager.bossbarAddTargetEntity.getValue();
     }
 
     private void unloadBossBar() {
@@ -131,7 +149,7 @@ public class CustomBossbar extends XSDHUD {
     }
 
     private InteractionResult onAttackEntity(Player player, Level level, InteractionHand hand, Entity entity, @Nullable EntityHitResult entityHitResult) {
-        if(ConfigManager.bossbarAddTargetEntity.getValue()) {
+        if (tracksTargets() && player == mc.player) {
             LivingEntity living = entity.asLivingEntity();
             if (living != null) addEntityToBossbar(living);
         }
@@ -139,9 +157,21 @@ public class CustomBossbar extends XSDHUD {
     }
 
     private void onClientTick(Minecraft mc) {
+        if (!ConfigManager.bossbar.getValue() || mc.level == null || mc.player == null) {
+            if (hasTrackedTargets || !animationMap.isEmpty() || !eventBossbars.isEmpty()) clearAnimations();
+            return;
+        }
+
+        boolean trackTargets = ConfigManager.bossbarAddTargetEntity.getValue();
+        if (!trackTargets && hasTrackedTargets) {
+            // 保留原版 Boss 事件和不绑定实体的自定义进度条。
+            animationMap.entrySet().removeIf(entry ->
+                    entry.getValue().entityId != null && !eventBossbars.contains(entry.getKey()));
+            hasTrackedTargets = false;
+        }
         animationMap.values().forEach(AnimationManager::updateTick);
 
-        if (ConfigManager.bossbarAddTargetEntity.getValue() && mc.level != null) {
+        if (trackTargets) {
             List<Arrow> arrowList = new ArrayList<>();
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if(entity instanceof Arrow arrow) {
@@ -150,6 +180,7 @@ public class CustomBossbar extends XSDHUD {
                     }
                 }
             }
+            if (arrowList.isEmpty()) return;
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if(!(entity instanceof LivingEntity) || entity instanceof ArmorStand || entity == mc.player) continue;
                 AABB aabb = entity.getBoundingBox().inflate(2);
@@ -375,6 +406,7 @@ public class CustomBossbar extends XSDHUD {
 
     public void addEntityToBossbar(LivingEntity entity) {
         if(entity == null) return;
+        hasTrackedTargets = true;
         E2AMappingListener.MobInfo mobInfo = AbstractListener.e2AMappingListener.getMobInfo(entity);
 
         AnimationManager am = animationMap.computeIfAbsent(entity.getUUID(), k -> new AnimationManager(mobInfo, entity.getId()));
