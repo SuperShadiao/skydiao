@@ -55,7 +55,6 @@ import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
 import java.awt.*;
 import java.util.*;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
@@ -73,7 +72,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
     private int remainTerminal = 29;
     private int terminals = 29;
 
-    private int /*currentStageReturn, */currentStage;
+    private volatile int currentStage;
     private int currentWeakness = 0;
     private int stopTick = 0;
     private Vec3 stage2LastPosition;
@@ -503,7 +502,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
                 }
             }
         }
-        if(currentStage == 5 && ConfigManager.f7DrawWitherDragonLightning.getValue()) {
+        if (trackDragonLightning()) {
             Set<BlockPos> finalCollectRenderPos = new HashSet<>();
             ObjectIterator<Object2LongMap.Entry<BlockPos>> it = stage5CollectedLightningPoint.object2LongEntrySet().iterator();
             while(it.hasNext()) {
@@ -602,6 +601,9 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
     private boolean greenWitherDragonDivingToPlayerNotification = false;
 
     private void onClientTick(Minecraft mc) {
+        if (!stage5CollectedLightningPoint.isEmpty() && !trackDragonLightning()) {
+            stage5CollectedLightningPoint.clear();
+        }
         if(mc.player == null || mc.level == null || /*isInMasterDungeonFloor() || */(!passWatcherFlag && !isInCorrectDungeon())) return;
 
         masterFloorFlag |= isInMasterDungeonFloor();
@@ -813,6 +815,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
         isDoingSimonSays = false;
         targetsimonSaysButton.clear();
         ssCursor = 0;
+        stage5CollectedLightningPoint.clear();
         dragonSpawnCountdown.clear();
         dragonTimerTick = 0;
     }
@@ -888,6 +891,23 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
     private int stormThunderAfterTipTick = 0;
     private final Object2LongMap<BlockPos> stage5CollectedLightningPoint = new Object2LongLinkedOpenHashMap<>();
 
+    private boolean trackDragonLightning() {
+        return currentStage == 5 && ConfigManager.f7DrawWitherDragonLightning.getValue();
+    }
+
+    private void collectLightning(BlockPos pos, BlockState state) {
+        if (pos.getY() > 8 || state.getBlock() != Blocks.GLOWSTONE) return;
+        // 批量更新会复用坐标，转到客户端线程后再写入渲染使用的表。
+        BlockPos point = pos.immutable();
+        ClientLevel level = mc.level;
+        long time = System.currentTimeMillis();
+        mc.execute(() -> {
+            if (level != null && level == mc.level && trackDragonLightning()) {
+                stage5CollectedLightningPoint.put(point, time);
+            }
+        });
+    }
+
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
         if(mc.level == null || !StatusManager.get().isInDungeon()) {
             return false;
@@ -916,16 +936,12 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
             }
         }
 
-        BiConsumer<BlockPos, BlockState> handler = (pos, state) -> {
-            if(state.getBlock() == Blocks.GLOWSTONE && pos.getY() <= 8) {
-                stage5CollectedLightningPoint.put(pos.immutable(), System.currentTimeMillis());
+        if (trackDragonLightning()) {
+            if (packet instanceof ClientboundBlockUpdatePacket update) {
+                collectLightning(update.getPos(), update.getBlockState());
+            } else if (packet instanceof ClientboundSectionBlocksUpdatePacket updates) {
+                updates.runUpdates(this::collectLightning);
             }
-        };
-
-        if(packet instanceof ClientboundBlockUpdatePacket clientboundBlockUpdatePacket) {
-            handler.accept(clientboundBlockUpdatePacket.getPos(), clientboundBlockUpdatePacket.getBlockState());
-        } else if(packet instanceof ClientboundSectionBlocksUpdatePacket clientboundSectionBlocksUpdatePacket) {
-            clientboundSectionBlocksUpdatePacket.runUpdates(handler);
         }
 
         Map.Entry<String, StarRailNotification.Type> turnItToStarRailMsg = null;
