@@ -1,5 +1,6 @@
 package pers.XiaoShadiao.skydiao.hud;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -25,7 +26,6 @@ import pers.XiaoShadiao.skydiao.utils.renderutils.CustomRenderPipeline;
 import pers.XiaoShadiao.skydiao.utils.renderutils.RenderUtils;
 import pers.XiaoShadiao.skydiao.utils.tab.TabReader;
 
-import java.awt.*;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,7 +34,9 @@ public class PinglessMiningHUD extends XSDHUD {
 
     private static final Pattern DIGITS = Pattern.compile("\\d+");
 
-    private BlockPos lastAimingPos = BlockPos.ZERO;
+    private static final Set<String> MINING_AREAS = Set.of("mining_3", "crystal_hollows", "mineshaft");
+
+    private @Nullable BlockPos lastAimingPos;
     private float breakTotalTick = 0;
     private boolean increaseBreakTotalTick;
     private int totalBreakTickNeeded = 0;
@@ -46,18 +48,31 @@ public class PinglessMiningHUD extends XSDHUD {
     public void runRegister() {
         HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("skydiao", "pinglessmining"), this);
 
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> resetTarget());
         ClientTickEvents.START_CLIENT_TICK.register(this::onStartTick);
         LevelRenderEvents.END_MAIN.register(this::onLastRender);
     }
 
+    private void resetTarget() {
+        lastAimingPos = null;
+        totalBreakTickNeeded = 0;
+        breakTotalTick = 0;
+        increaseBreakTotalTick = false;
+    }
+
+    private boolean isEnabled() {
+        return ConfigManager.pinglessMining.getValue() && mc.level != null && mc.player != null
+                && MINING_AREAS.contains(String.valueOf(StatusManager.get().getMode()));
+    }
+
     private void onLastRender(LevelRenderContext context) {
+        if (lastAimingPos == null || totalBreakTickNeeded <= 0 || breakTotalTick < totalBreakTickNeeded || !isEnabled()) return;
+
         RenderUtils.WorldRender wrLine = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.NO_THROUGH_WALLS_LINE);
         RenderUtils.WorldRender wrFill = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.NO_THROUGH_WALLS_FILL);
 
-        if(breakTotalTick >= totalBreakTickNeeded) {
-            RenderUtils.renderESP(wrLine, lastAimingPos, 0, 0, 0, 1, false, true);
-            RenderUtils.renderESP(wrFill, lastAimingPos, 0, 0, 0, 2, true, true);
-        }
+        RenderUtils.renderESP(wrLine, lastAimingPos, 0, 0, 0, 1, false, true);
+        RenderUtils.renderESP(wrFill, lastAimingPos, 0, 0, 0, 2, true, true);
 
         wrLine.finishDraw();
         wrFill.finishDraw();
@@ -70,6 +85,7 @@ public class PinglessMiningHUD extends XSDHUD {
 
     @Override
     public void renderEffect(GuiGraphicsExtractor context, DeltaTracker tickCounter, boolean force, HudOffsetAndScale settings) {
+        if (!force && (lastAimingPos == null || !isEnabled())) return;
         if(increaseBreakTotalTick) {
             breakTotalTick += tickCounter.getGameTimeDeltaTicks();
             if(breakTotalTick > totalBreakTickNeeded) {
@@ -89,7 +105,7 @@ public class PinglessMiningHUD extends XSDHUD {
             int t = 2;
             boolean isFull = breakTotalTick >= totalBreakTickNeeded;
             RenderUtils.drawRoundedCircle(context, 0, 0, 0 - 90, 360 - 90, r, t, 0xFF000000);
-            RenderUtils.drawRoundedCircle(context, 0, 0, 0 - 90, (int) Mth.clampedLerp(breakTotalTick / totalBreakTickNeeded, 0, 360) - 90, r, t, isFull ? 0xFF00FF00 : 0xFFFF6600);
+            RenderUtils.drawRoundedCircle(context, 0, 0, 0 - 90, (int) Mth.clampedLerp(totalBreakTickNeeded > 0 ? breakTotalTick / totalBreakTickNeeded : 0, 0, 360) - 90, r, t, isFull ? 0xFF00FF00 : 0xFFFF6600);
             context.centeredText(mc.font, AbstractListener.tpsListener.getCurrentTPS() < 16 ? "§clf tps..." : (int) breakTotalTick + "/" + totalBreakTickNeeded + "t", 0, 20, -1);
 
             pose.popMatrix();
@@ -102,15 +118,11 @@ public class PinglessMiningHUD extends XSDHUD {
     }
 
     private void onStartTick(Minecraft mc) {
-        if (!ConfigManager.pinglessMining.getValue()) {
-            breakTotalTick = 0;
-            lastAimingPos = BlockPos.ZERO;
+        if (!isEnabled()) {
+            resetTarget();
             cantReadMiningSpeedTick = 0;
-            increaseBreakTotalTick = false;
             return;
         }
-
-        if (mc.level == null || !Set.of("mining_3", "crystal_hollows", "mineshaft").contains(String.valueOf(StatusManager.get().getMode()))) return;
 
         if (
                 (mc.options.keyAttack.isDown() || InputSimulator.isMouseLeftHolding) &&
@@ -123,22 +135,16 @@ public class PinglessMiningHUD extends XSDHUD {
                     totalBreakTickNeeded = Math.max(totalBreakTickNeeded, 4); // Soft Cap强制限制为4t
                 }
                 increaseBreakTotalTick = breakTotalTick < totalBreakTickNeeded;
-            } else {
-                breakTotalTick = 0;
-                totalBreakTickNeeded = 10000;
-                increaseBreakTotalTick = false;
-            }
-            if (!lastAimingPos.equals(blockHitResult.getBlockPos())) {
-                if (mc.level != null) {
+                if (!blockHitResult.getBlockPos().equals(lastAimingPos)) {
                     lastAimingPos = blockHitResult.getBlockPos();
                     breakTotalTick = 0;
                     increaseBreakTotalTick = false;
                 }
+            } else {
+                resetTarget();
             }
         } else {
-            breakTotalTick = 0;
-            lastAimingPos = BlockPos.ZERO;
-            increaseBreakTotalTick = false;
+            resetTarget();
         }
 
         TabReader.findLineWith("Mining Speed:").ifPresentOrElse(line -> {
