@@ -50,13 +50,13 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
 
         if (msg.matches("^Second Wind Activated! Your Spirit Mask saved your life!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonSpiritMaskTriggered.getValue());
-            if (!displayTitleStarRail("Spirit复活甲已触发!")) displayTitle("Spirit");
+            displayTitle("Spirit");
             spiritCD = 30 * 20;
             dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Spirit", 0xFFFF4444, null));
             DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
         } else if (msg.matches("^Your (?:. )?Bonzo's Mask saved your life!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonBonzoTriggered.getValue());
-            if (!displayTitleStarRail("Bonzo复活甲已触发!")) displayTitle("Bonzo");
+            displayTitle("Bonzo");
             bonzoCD = 300 * 20;
             dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Bonzo", 0xFFFF4444, null));
             DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
@@ -71,7 +71,7 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
             }
         } else if (msg.matches("^Your Phoenix Pet saved you from certain death!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonPhoenixTriggered.getValue());
-            if (!displayTitleStarRail("Phoenix复活甲已触发!")) displayTitle("Phoenix");
+            displayTitle("Phoenix");
             phoenixCD = 60 * 20;
             dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Phoenix", 0xFFFF4444, null));
             DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
@@ -79,11 +79,10 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
     }
 
     private void displayTitle(String title) {
-        XSDHUD.bigTitle.updateTitleMsg(title, 1000);
-    }
-
-    private boolean displayTitleStarRail(String title) {
-        return addStarRailNotification(title, StarRailNotification.Type.warning);
+        if (!ConfigManager.resurrectionItemTriggeredTitle.getValue()) return;
+        if (!addStarRailNotification(title + "复活甲已触发!", StarRailNotification.Type.warning)) {
+            XSDHUD.bigTitle.updateTitleMsg(title, 1000);
+        }
     }
 
     @Override
