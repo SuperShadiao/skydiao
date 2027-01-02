@@ -1722,7 +1722,7 @@ public class DianaHelperListener extends AbstractListener {
         return itemId != null && itemId.toUpperCase(Locale.ROOT).contains("SPADE");
     }
 
-    private boolean isEnabled() {
+    boolean isEnabled() {
         return ConfigManager.dianaHelper.getValue()
                 && mc.level != null && mc.player != null
                 && "hub".equals(StatusManager.get().getMode());
