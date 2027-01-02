@@ -147,9 +147,11 @@ public class DungeonMiscMessageListener extends AbstractListener implements IDun
                     if(lastRagnarockMessage != 0) {
                         lastRagnarockMessage = 0;
                         isRightClickedRagnarock = false;
-                        ragnarockTime.flagActive();
-                        DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, ragnarockTime, ragnarockTime);
-                        DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.MOD_NAME_PART_ID, ragnarockTime, ragnarockTime);
+                        if (ConfigManager.dynamicSpot.getValue()) {
+                            ragnarockTime.flagActive();
+                            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, ragnarockTime, ragnarockTime);
+                            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.MOD_NAME_PART_ID, ragnarockTime, ragnarockTime);
+                        }
                         sendDungeonF7ChatMessage(ConfigManager.dungeonUseRagnarock.getValue().replace("[strength]", String.valueOf(ragnarockStrength)));
                     }
                 } else if(msg.contains("CANCELLED")) {

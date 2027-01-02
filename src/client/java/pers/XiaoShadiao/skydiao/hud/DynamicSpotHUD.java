@@ -1,5 +1,7 @@
 package pers.XiaoShadiao.skydiao.hud;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -65,6 +67,11 @@ public final class DynamicSpotHUD extends XSDHUD {
     @Override
     public void runRegister() {
         HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("skydiao", "dynamic_spot"), this);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> clear());
+        // 隐藏 HUD 时也要释放待显示的内容。
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!ConfigManager.dynamicSpot.getValue() || client.player == null || client.level == null) clear();
+        });
     }
 
     @Override
@@ -80,9 +87,7 @@ public final class DynamicSpotHUD extends XSDHUD {
     @Override
     public void render(GuiGraphicsExtractor context, DeltaTracker tickCounter, boolean force) {
         if (!ConfigManager.dynamicSpot.getValue() || mc.player == null || mc.level == null) {
-            TAB_ANIMATION.reset();
-            tabProgress = 0F;
-            if (mc.player == null || mc.level == null) clear();
+            clear();
             return;
         }
         // Tab mixins and the HUD share this exact sample, including the closing frame.
@@ -231,8 +236,7 @@ public final class DynamicSpotHUD extends XSDHUD {
     }
 
     public static void replaceIdlePart(Identifier targetIdHolder, IdlePart part, long durationMs) {
-        long startTime = System.currentTimeMillis();
-        replaceIdleParts.add(new ReplaceIdlePart(targetIdHolder, (_) -> part, () -> System.currentTimeMillis() - startTime > durationMs));
+        replaceIdlePart(targetIdHolder, ignored -> part, durationMs);
     }
 
     public static void removeReplaceIdlePart(Identifier targetIdHolder) {
@@ -259,10 +263,11 @@ public final class DynamicSpotHUD extends XSDHUD {
 
     public static void replaceIdlePart(Identifier targetIdHolder, IdlePartSupplier part, long durationMs) {
         long startTime = System.currentTimeMillis();
-        replaceIdleParts.add(new ReplaceIdlePart(targetIdHolder, part, () -> System.currentTimeMillis() - startTime > durationMs));
+        replaceIdlePart(targetIdHolder, part, () -> System.currentTimeMillis() - startTime > durationMs);
     }
 
     public static void replaceIdlePart(Identifier targetIdHolder, IdlePartSupplier part, ShouldRemoveSupplier shouldRemove) {
+        if (!ConfigManager.dynamicSpot.getValue()) return;
         replaceIdleParts.add(new ReplaceIdlePart(targetIdHolder, part, shouldRemove));
     }
 
@@ -303,6 +308,10 @@ public final class DynamicSpotHUD extends XSDHUD {
     }
 
     public static void clear() {
+        if (tabProgress == 0F && idleParts.isEmpty() && replaceIdleParts.isEmpty()
+                && NOTICES.isEmpty() && INCOMING.isEmpty()) return;
+        idleParts = List.of();
+        idleWidth = IDLE_MIN_WIDTH;
         INCOMING.clear();
         synchronized (NOTICES) {
             NOTICES.clear();
@@ -330,6 +339,7 @@ public final class DynamicSpotHUD extends XSDHUD {
     }
 
     private static void enqueue(String title, String detail, int color, long durationMs) {
+        if (!ConfigManager.dynamicSpot.getValue()) return;
         if (title == null || title.isBlank()) title = "Skydiao";
         if (detail == null) detail = "";
         String type = color == SUCCESS ? "OK" : color == WARNING ? "!" : color == ERROR ? "X" : "i";
