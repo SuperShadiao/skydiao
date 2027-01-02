@@ -2,6 +2,7 @@ package pers.XiaoShadiao.skydiao.eventbuslistener;
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.Component;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.hud.DynamicSpotHUD;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -19,6 +20,7 @@ public class AutoPetToDynamicSpotListener extends AbstractListener {
     }
 
     private void onChat(Component component, boolean b) {
+        if (!ConfigManager.dynamicSpot.getValue()) return;
         String message = component.getString();
         // §cAutopet §eequipped your §7[Lvl 100] §dGuardian§e! §a§lVIEW RULE
         String pet = ToolList.getInstance().getMidOfText(message, "§cAutopet §eequipped your ", "§e!");

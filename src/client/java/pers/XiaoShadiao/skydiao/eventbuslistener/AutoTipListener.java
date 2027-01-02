@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.hud.DynamicSpotHUD;
 import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
@@ -45,6 +46,7 @@ public class AutoTipListener extends AbstractListener {
             if (tickCount % (20 * 60 * 10) == 0) {
                 autoTipFlag = true;
                 ToolList.sendChatMessage("/tip all");
+                if (!ConfigManager.dynamicSpot.getValue()) return;
                 DynamicSpotHUD.replaceIdlePart(
                         DynamicSpotHUD.TPS_PART_ID,
                         DynamicSpotHUD.iconPart(Identifier.fromNamespaceAndPath("skydiao", "autotip"), DynamicSpotHUD.statusIcon("refresh"), 0xFFFFFFFF, DynamicSpotHUD.textPart(null, "AutoTip Triggered", 0xFFFFFFFF, null)),
