@@ -746,6 +746,10 @@ public class ConfigManager {
                     }
                 }
             }
+            // 旧配置可能没有树岛砍树进度。避免其默认开启时在首个 tick 重新打开用户关闭的 Boss 栏。
+            if (!jo.has(treeProgress.getName()) && !bossbar.getRawValue()) {
+                treeProgress.setValue(false);
+            }
             markLegacyResetsComplete();
         } catch (Exception e) {
             e.printStackTrace();
