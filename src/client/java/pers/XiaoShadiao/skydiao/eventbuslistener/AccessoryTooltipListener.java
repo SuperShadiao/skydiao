@@ -32,6 +32,8 @@ import java.util.List;
  */
 public class AccessoryTooltipListener extends AbstractListener {
 
+    private boolean collecting;
+
     private static final int LABEL_COLOR = 0xF57542;
     private static final int UPGRADE_COLOR = 0x218BFF;
     private static final int UPGRADABLE_COLOR = 0xF8D048;
@@ -47,9 +49,16 @@ public class AccessoryTooltipListener extends AbstractListener {
     public void registerListeners() {
         ItemTooltipCallback.EVENT.register(this::onItemTooltip);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (!ToolList.isInSkyblock()) {
+            if (!ConfigManager.accessoryTooltip.getValue()) {
+                if (collecting) {
+                    // 关闭时保留上次扫描后还没到定时保存间隔的改动。
+                    AccessoryCollectionCache.INSTANCE.flushBeforeProfileChange();
+                    collecting = false;
+                }
                 return;
             }
+            if (!ToolList.isInSkyblock()) return;
+            collecting = true;
             AccessoryCollectionCache.INSTANCE.captureCurrentScreen();
             AccessoryCollectionCache.INSTANCE.flushIfDirty();
         });

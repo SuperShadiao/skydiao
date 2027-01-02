@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -85,16 +86,19 @@ public final class ContainerStorageCache implements PlayerProfileStore.ProfileAw
 
     @Override
     public void reloadForProfile(boolean migrateUnknownData) {
+        boolean migrate = migrateUnknownData && ConfigManager.betterStorage.getValue();
         Map<String, CachedPage> previousPages =
-                migrateUnknownData ? Map.copyOf(pages) : Map.of();
+                migrate ? Map.copyOf(pages) : Map.of();
         Map<String, Boolean> previousAvailability =
-                migrateUnknownData ? Map.copyOf(availability) : Map.of();
+                migrate ? Map.copyOf(availability) : Map.of();
 
         pages.clear();
         availability.clear();
         loaded = false;
         loadedFile = currentFile();
         dirty = false;
+        // 没有需要合并的未知存档时，等第一次打开存储界面再解码各页。
+        if (previousPages.isEmpty() && previousAvailability.isEmpty()) return;
         ensureLoaded();
 
         // 聊天栏 Profile ID 到达前可能已经缓存过页面，迁移到新 profile 文件。
@@ -191,7 +195,6 @@ public final class ContainerStorageCache implements PlayerProfileStore.ProfileAw
      * 每 tick 调用：如果当前打开的是末影箱/背包，就把顶部容器内容复制到缓存。
      */
     public void captureCurrentScreen() {
-        ensureLoaded();
         Screen screen = ToolList.mc.gui.screen();
         if (!(screen instanceof AbstractContainerScreen<?> container)) {
             return;

@@ -17,6 +17,8 @@ import pers.XiaoShadiao.skydiao.utils.storage.ContainerStorageCache;
  */
 public class ContainerStoragePreviewListener extends AbstractListener {
 
+    private boolean collecting;
+
     @Override
     public String getListenerName() {
         return "ContainerStoragePreview";
@@ -26,6 +28,15 @@ public class ContainerStoragePreviewListener extends AbstractListener {
     public void registerListeners() {
         CustomFabricEvents.REPLACE_SCREEN.register(this::replaceScreen);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!ConfigManager.betterStorage.getValue()) {
+                if (collecting) {
+                    // 关闭时保存节流窗口内尚未落盘的改动。
+                    ContainerStorageCache.INSTANCE.flushBeforeProfileChange();
+                    collecting = false;
+                }
+                return;
+            }
+            collecting = true;
             ContainerStorageCache.INSTANCE.captureCurrentScreen();
             ContainerStorageCache.INSTANCE.flushIfDirty();
         });

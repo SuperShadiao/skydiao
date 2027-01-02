@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -93,30 +94,39 @@ public final class EquipmentCache implements PlayerProfileStore.ProfileAwareCach
 
     @Override
     public void flushBeforeProfileChange() {
-        if (loaded && ToolList.mc.level != null) {
+        if (ConfigManager.equipmentDisplay.getValue() && loaded && ToolList.mc.level != null) {
             save();
         }
     }
 
     @Override
     public void reloadForProfile(boolean migrateUnknownData) {
-        ItemStack[] previous = migrateUnknownData ? snapshot() : null;
+        resetScreen();
+        ItemStack[] previous = migrateUnknownData && loaded && ConfigManager.equipmentDisplay.getValue()
+                ? snapshot() : null;
         Arrays.fill(items, ItemStack.EMPTY);
         loaded = false;
         loadedFile = currentFile();
+        if (previous == null) return;
         ensureLoaded();
-        if (previous != null && !hasAny(items) && hasAny(previous)) {
+        if (!hasAny(items) && hasAny(previous)) {
             System.arraycopy(previous, 0, items, 0, SLOT_COUNT);
             save();
         }
+    }
+
+    public void resetScreen() {
+        lastSetsScreen = null;
+        lastSetsTitle = "";
+        lastEquippedColumn = -1;
     }
 
     /**
      * 每 tick 调用：{@code /stats} 读第 1 列；{@code /eq} 读当前已装备套装所在列。
      */
     public void captureCurrentScreen() {
-        ensureLoaded();
         Screen screen = ToolList.mc.gui == null ? null : ToolList.mc.gui.screen();
+        if (lastSetsScreen != null && lastSetsScreen != screen) resetScreen();
         if (!(screen instanceof AbstractContainerScreen<?> container)) {
             return;
         }
@@ -126,9 +136,11 @@ public final class EquipmentCache implements PlayerProfileStore.ProfileAwareCach
         if (menu.matches()) {
             String page = menu.group(1);
             if (page == null || "1".equals(page)) {
+                ensureLoaded();
                 readColumn(container, 1);
             }
         } else if (EQUIPMENT_SETS_MENU.matcher(title).matches()) {
+            ensureLoaded();
             captureEquipmentSets(container, title);
         }
     }
