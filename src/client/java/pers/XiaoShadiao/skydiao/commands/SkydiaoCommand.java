@@ -614,6 +614,7 @@ public class SkydiaoCommand extends BaseRootRunnableCommand {
     }
 
     private int executeEditCape(CommandContext<FabricClientCommandSource> context) {
+        if (!ConfigManager.capeFile.exists()) AbstractListener.basicListener.resetCape();
         Blaze3D.openPath(ConfigManager.capeFolder.toPath());
         return 0;
     }

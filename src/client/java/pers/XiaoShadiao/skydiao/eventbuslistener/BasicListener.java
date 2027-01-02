@@ -110,6 +110,7 @@ public class BasicListener extends AbstractListener {
     private boolean testOOM;
 
     public PlayerSkin selfPlayerSkin;
+    private boolean customCapeEnabled;
     private int instaReconnect = 200;
 
     public static final Identifier customCape = Identifier.fromNamespaceAndPath("skydiao", "custom_cape");
@@ -424,7 +425,6 @@ public class BasicListener extends AbstractListener {
         if(!isConnectedToServer) {
             isConnectedToServer = true;
             SkyblockBlacklistManager.updateBlacklist();
-            reloadCustomCape();
             logger.info("已连接到服务器: " + clientPacketListener.getConnection().getRemoteAddress());
             ToolList.addThreadedTask(() -> {
                 Thread.sleep(3000);
@@ -571,7 +571,8 @@ public class BasicListener extends AbstractListener {
 
     private void onWorldChange(Minecraft mc, ClientLevel clientLevel) {
         XSDIRCConfig.IRC.refreshIfNotAvaliable();
-        reloadCustomCape();
+        customCapeEnabled = false;
+        selfPlayerSkin = null;
         InputSimulator.unpressAllKey();
         ServerIdSpoofer.generateServerIds();
 
@@ -617,7 +618,15 @@ public class BasicListener extends AbstractListener {
             if(mc.player.input.getClass() == KeyboardInput.class) {
                 mc.player.input = new XSDSimulatorInput(mc.options);
             }
-            Optional.ofNullable(mc.getConnection()).map(c -> c.getPlayerInfo(mc.player.getUUID())).map(PlayerInfo::getSkin).ifPresent(skin -> selfPlayerSkin = skin);
+            boolean enabled = ConfigManager.skydiaocustomcape.getValue();
+            if (enabled) {
+                if (!customCapeEnabled) reloadCustomCape();
+                selfPlayerSkin = Optional.ofNullable(mc.getConnection()).map(c -> c.getPlayerInfo(mc.player.getUUID()))
+                        .map(PlayerInfo::getSkin).orElse(null);
+            } else if (customCapeEnabled) {
+                selfPlayerSkin = null;
+            }
+            customCapeEnabled = enabled;
         }
         if(ConfigManager.keepSprint.getValue() && !MacroManagerListener.autoDojo.isDoingSwiftness() && !(MacroManagerListener.pathFinderV2Executor.isRunning() && !MacroManagerListener.pathFinderV2Executor.isPaused())) {
             InputSimulator.setSprint(true);
