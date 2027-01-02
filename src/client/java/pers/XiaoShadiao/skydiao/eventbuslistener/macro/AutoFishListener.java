@@ -112,14 +112,15 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
                                 Thread.sleep(500);
                             } catch (InterruptedException e) {
                             }
-                            if (shouldContinueRun()) key.accept(true);
+                            boolean pressed = shouldContinueRun();
+                            if (pressed) key.accept(true);
 
                             try {
                                 Thread.sleep(1500);
                             } catch (InterruptedException e) {
                             }
 
-                            if (shouldContinueRun()) key.accept(false);
+                            if (pressed) key.accept(false);
 
                             try {
                                 Thread.sleep(1000);
@@ -203,7 +204,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         }
 
         private boolean shouldContinueRun() {
-            return isHoldingFishRod() && !InputSimulator.isInventoryOpen();
+            return ConfigManager.autoFish.getValue() && isHoldingFishRod() && !InputSimulator.isInventoryOpen();
         }
     }
 
@@ -223,13 +224,14 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
                         Thread.sleep(Long.MAX_VALUE);
                     } catch (InterruptedException e) {
                     }
+                    if (!shouldKeepJumping()) continue;
                     ToolList.printChatMessage(Component.literal("§a[小沙雕] 保持跳跃已激活, 若要关闭可在设置里的自动类关闭!"));
-                    while (isHoldingFishRod() && !isEmergencyStopped) {
+                    while (shouldKeepJumping()) {
                         try {
                             Thread.sleep(1000);
                         } catch (InterruptedException e) {
                         }
-                        InputSimulator.setJump(true);
+                        if (shouldKeepJumping()) InputSimulator.setJump(true);
                     }
 
                     InputSimulator.setJump(false);
@@ -240,6 +242,11 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
             }
         }
 
+    }
+
+    private boolean shouldKeepJumping() {
+        return ConfigManager.autoFish.getValue() && ConfigManager.lotusAtollAutofishKeepJump.getValue()
+                && isInLotusAtoll() && isHoldingFishRod() && !isEmergencyStopped;
     }
 
     private boolean isThreadWorking;
@@ -269,6 +276,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
 
         isReady = false;
         isThreadWorking = true;
+        if (!ConfigManager.autoFish.getValue()) return;
         if (isEmergencyStopped) {
             ensureHookUnsummoned();
             ToolList.printChatMessage(Component.literal("§a[小沙雕] §c当前自动钓鱼处于急停状态, 脱离AFK状态后将自动重新启用"));
@@ -277,7 +285,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         if (ConfigManager.lotusAtollAutofishKeepJump.getValue() && isInLotusAtoll()) {
             lotusAtollJumpKeeper.interrupt();
         }
-        if (!ConfigManager.autoFish.getValue() || InputSimulator.isInventoryOpen() || "kuudra".equals(StatusManager.get().getMode())) return;
+        if (InputSimulator.isInventoryOpen() || "kuudra".equals(StatusManager.get().getMode())) return;
         if (ToolList.getInstance().random.nextInt(3) == 1) {
             if(ConfigManager.autoFishAutoJump.getValue()) antiAFKJump.interrupt();
         } else if(ToolList.getInstance().random.nextInt(10) == 5) {
@@ -307,6 +315,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
         } catch (InterruptedException e) {
 
         }
+        if (!ConfigManager.autoFish.getValue()) return;
         logger.info("收杆...");
         InputSimulator.singleRightClick();
 
@@ -393,6 +402,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
                         } catch (InterruptedException e) {
                         }
                     }
+                    if (!ConfigManager.autoFish.getValue()) return;
                     int originalSlot = InputSimulator.getCurrentItemSlotIndex();
                     InputSimulator.switchItem(flaySlot);
                     while (true) {
@@ -403,6 +413,10 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
                         }
                     }
                     while (true) {
+                        if (!ConfigManager.autoFish.getValue()) {
+                            if (InputSimulator.getCurrentItemSlotIndex() == flaySlot) InputSimulator.switchItem(originalSlot);
+                            return;
+                        }
                         if (useCount > 0) {
                             useCount--;
                             InputSimulator.singleRightClick();
@@ -435,11 +449,13 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
             }
         }
 
+        if (!ConfigManager.autoFish.getValue()) return;
         logger.info("抛竿...");
         InputSimulator.singleRightClick();
 
         if(!StatusManager.get().isInSkyblock()) {
             for (int i = 0; i < 20; i++) {
+                if (!ConfigManager.autoFish.getValue()) return;
                 if (mythicalFishModeFlag) break;
                 try {
                     Thread.sleep(100);
@@ -461,6 +477,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
                     }
                     count++;
 
+                    if (!ConfigManager.autoFish.getValue()) return;
                     FishingHook fishEntity = mc.player.fishing;
                     if (fishEntity != fishEntityFlag) {
                         mythicalFishMode = false;
@@ -517,7 +534,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     }
 
     private void ensureHookSummoned() {
-        while(isHoldingFishRod() && mc.player != null && mc.player.fishing == null) {
+        while(ConfigManager.autoFish.getValue() && isHoldingFishRod() && mc.player != null && mc.player.fishing == null) {
             logger.info("鱼钩未抛出, 重新抛出...");
             InputSimulator.singleRightClick();
             try {
@@ -529,7 +546,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     }
 
     private void ensureHookUnsummoned() {
-        while(isHoldingFishRod() && mc.player != null && mc.player.fishing != null) {
+        while(ConfigManager.autoFish.getValue() && isHoldingFishRod() && mc.player != null && mc.player.fishing != null) {
             logger.info("当前急停已启动, 但鱼钩处于抛出状态, 尝试收回...");
             InputSimulator.singleRightClick();
             try {
@@ -579,7 +596,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     }
 
     private void onChat(Component component, boolean b) {
-        if(isThisMacroEnabled()) {
+        if(ConfigManager.autoFish.getValue() && isThisMacroEnabled()) {
             String msg = ToolList.getInstance().deleteColorCode(component.getString());
             if ("There is not enough space for another Sea Creature! Kill some to make space for new ones!".equals(msg)) {
                 XSDHUD.bigTitle.updateTitleMsg("到达海怪上限!", 3000, SoundEvents.BLAZE_DEATH);
@@ -601,7 +618,26 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     }
 
     private void worldUnload(Minecraft mc, ClientLevel level) {
-        mythicalFishMode = mythicalFishModeFlag = false;
+        resetFishingState();
+    }
+
+    private void resetFishingState() {
+        mythicalFishMode = mythicalFishModeFlag = isReady = false;
+        lastRecordFishHookMotion = null;
+        lastHookEntityId = hookedEntityTick = 0;
+        fishHookOnGroundTick = fishHookOnGroundCount = 0;
+        isEmergencyStopped = false;
+        clearHookSimulation();
+    }
+
+    private void clearHookSimulation() {
+        if (fakeFishHook != null && mc.level != null && mc.level.getEntity(fakeFishHook.getId()) == fakeFishHook) {
+            mc.level.removeEntity(fakeFishHook.getId(), Entity.RemovalReason.DISCARDED);
+        }
+        fakeFishHook = null;
+        failedToSimulateTick = failedToSimulateCounter = 0;
+        lockedHookedEntity = fishHookCarrier = null;
+        fakeFishHookPath.clear();
     }
 
     private int lastHookEntityId;
@@ -616,17 +652,17 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
 
     private final List<Vec3> fakeFishHookPath = new ArrayList<>();
 
+    private boolean trackingFishing;
+
     private void onStartClientTick(Minecraft mc) {
+        if (!ConfigManager.autoFish.getValue()) {
+            if (trackingFishing) resetFishingState();
+            trackingFishing = false;
+            return;
+        }
+        trackingFishing = true;
         if(mc.player == null || mc.player.fishing == null || mc.level == null || "kuudra".equals(StatusManager.get().getMode())) {
-            if(fakeFishHook != null && mc.level != null) {
-                mc.level.removeEntity(fakeFishHook.getId(), Entity.RemovalReason.DISCARDED);
-            }
-            fakeFishHook = null;
-            failedToSimulateTick = 0;
-            lockedHookedEntity = null;
-            fishHookCarrier = null;
-            failedToSimulateCounter = 0;
-            fakeFishHookPath.clear();
+            clearHookSimulation();
             return;
         }
 
@@ -745,7 +781,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
     private boolean isReady;
 
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
-        if(mc.level == null || mc.player == null) {
+        if(!ConfigManager.autoFish.getValue() || mc.level == null || mc.player == null) {
             isReady = false;
             return false;
         }
@@ -786,7 +822,7 @@ public class AutoFishListener extends AbstractFishingListener implements IMacro 
 
     @Override
     public boolean isMacroActive() {
-        return isHoldingFishRod() || isHoldingFlay();
+        return ConfigManager.autoFish.getValue() && (isHoldingFishRod() || isHoldingFlay());
     }
 
     @Override
