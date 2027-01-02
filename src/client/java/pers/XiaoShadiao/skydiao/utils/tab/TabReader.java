@@ -28,15 +28,13 @@ public class TabReader {
 
     private static List<String> tabLines = new ArrayList<>();
     private static List<String> tabNoColorLines = new ArrayList<>();
-    private static List<String> tabOrderedNoColorLines = new ArrayList<>();
+    private static List<String> tabOrderedNoColorLines = List.of();
 
     public static void refreshTab() {
         Minecraft mc = Minecraft.getInstance();
         ClientPacketListener connection = mc.getConnection();
         if (connection == null) {
-            tabLines = null;
-            tabNoColorLines = null;
-            tabOrderedNoColorLines = null;
+            clearCache();
             return;
         }
 
@@ -50,16 +48,22 @@ public class TabReader {
                 .map(String::trim)
                 .toList();
         tabNoColorLines = tabLines.stream().map(ToolList.getInstance()::deleteColorCode).toList();
-        tabOrderedNoColorLines = connection.getListedOnlinePlayers().stream()
-                .sorted(TAB_ORDER)
-                .map(PlayerInfo::getTabListDisplayName)
-                .map(component -> component == null ? "" : ToolList.getInstance().deleteColorCode(component.getString()))
-                .toList();
+        tabOrderedNoColorLines = null;
     }
 
-    // 保留 Tab 的行顺序和缩进，用于读取多行组件。
+    // 每次刷新后按需排序一次，保留多行组件的缩进和空行。
     public static List<String> getOrderedNoColorLines() {
-        return tabOrderedNoColorLines == null ? List.of() : tabOrderedNoColorLines;
+        if (tabOrderedNoColorLines == null) {
+            ClientPacketListener connection = Minecraft.getInstance().getConnection();
+            if (connection == null) return List.of();
+
+            tabOrderedNoColorLines = connection.getListedOnlinePlayers().stream()
+                    .sorted(TAB_ORDER)
+                    .map(PlayerInfo::getTabListDisplayName)
+                    .map(component -> component == null ? "" : ToolList.getInstance().deleteColorCode(component.getString()))
+                    .toList();
+        }
+        return tabOrderedNoColorLines;
     }
 
     // 获取整行文本列表
@@ -105,6 +109,7 @@ public class TabReader {
     public static void clearCache() {
         tabLines = null;
         tabNoColorLines = null;
+        tabOrderedNoColorLines = List.of();
     }
 
     public static Optional<String> findNoColorLineStartsWith(String prefix) {

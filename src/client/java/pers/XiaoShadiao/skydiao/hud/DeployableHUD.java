@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -28,10 +27,11 @@ public class DeployableHUD extends XSDHUD {
     public void runRegister() {
         HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("skydiao", "deployable_hud"), this);
         ClientTickEvents.START_CLIENT_TICK.register(this::onTick);
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(this::onUnload);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> resetTracking());
     }
 
-    private void onUnload(Minecraft mc, ClientLevel level) {
+    private void resetTracking() {
+        tick = 0;
         activeDeployables.clear();
         higherTierActiveDeployables.clear();
         Arrays.stream(Deployable.values()).forEach(Deployable::reset);
@@ -40,12 +40,20 @@ public class DeployableHUD extends XSDHUD {
     private int tick = 0;
 
     private void onTick(Minecraft mc) {
-        if(mc.player == null || mc.level == null) return;
+        // 寒冷条也会读取灯笼倒计时。
+        if (mc.player == null || mc.level == null || (!ConfigManager.deployableHUD.getValue()
+                && !ConfigManager.deployableExpiredTitle.getValue() && !ConfigManager.genshinImpactHeatColdRender.getValue())) {
+            if (tick != 0) resetTracking();
+            return;
+        }
 
         if(tick++ % 20 != 0) return;
 
+        Map<Integer, List<ArmorStand>> standsByRange = new HashMap<>();
         a:for (Deployable value : Deployable.values()) {
-            for (ArmorStand armorStand : mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(value.getRange() - 1))) {
+            List<ArmorStand> nearby = standsByRange.computeIfAbsent(value.getRange(), range ->
+                    mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(range - 1)));
+            for (ArmorStand armorStand : nearby) {
                 if(armorStand.hasCustomName()) {
                     String name = armorStand.getName().getString();
                     Matcher matcher = value.getPattern().matcher(name);
