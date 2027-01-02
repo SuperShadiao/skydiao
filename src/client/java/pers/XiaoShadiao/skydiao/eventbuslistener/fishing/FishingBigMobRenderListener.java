@@ -3,6 +3,7 @@ package pers.XiaoShadiao.skydiao.eventbuslistener.fishing;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -50,12 +51,13 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
 
     @Override
     public void registerListeners() {
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> bigMobEntities.clear());
         ClientTickEvents.START_CLIENT_TICK.register(this::onStartTick);
         LevelRenderEvents.END_MAIN.register(this::onLastRender);
     }
 
     private void onLastRender(LevelRenderContext context) {
-        if(!ConfigManager.fishingBigFishRender.getValue() || mc.level == null || mc.player == null) return;
+        if(!ConfigManager.fishingBigFishRender.getValue() || bigMobEntities.isEmpty() || mc.level == null || mc.player == null) return;
 
         RenderUtils.WorldRender wr1 = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.THROUGH_WALLS_LINE);
 
@@ -73,12 +75,17 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
     }
 
     private void onStartTick(Minecraft mc) {
-        if(mc.level == null || mc.player == null) return;
+        boolean render = ConfigManager.fishingBigFishRender.getValue();
+        // 自动钓鱼仅在按时机使用 Flay 时需要附近的肥鱼列表。
+        if (mc.level == null || mc.player == null || (!render && !needsFlayTargets())) {
+            bigMobEntities.clear();
+            return;
+        }
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if(isBigMob(entity)) {
                 if (!bigMobEntities.contains(entity.getId())) {
-                    if(ConfigManager.fishingBigFishRender.getValue()) {
+                    if(render) {
                         String value = ConfigManager.fishingBigFishTip.getValue().trim();
                         if (!value.isEmpty())
                             XSDHUD.bigTitle.updateTitleMsg(value.replace("&", "§"), 3000, SoundEvents.ANVIL_USE);
@@ -88,6 +95,16 @@ public class FishingBigMobRenderListener extends AbstractFishingListener {
             }
         }
         bigMobEntities.removeIf(e -> mc.level.getEntity(e) == null);
+    }
+
+    private boolean needsFlayTargets() {
+        return ConfigManager.autoFish.getValue()
+                && ConfigManager.autoFishAutoFlay.getValue()
+                && ConfigManager.autoFishAutoFlayTimingMode.getValue()
+                && !(ConfigManager.autoFishAutoFlayTimingAlwaysEnableInIsle.getValue() && isInIsle())
+                && (ConfigManager.autoFishAutoFlayTimingUseIfBigFishNearby.getValue()
+                    || (ConfigManager.autoFishAutoFlayTimingDisableInParty.getValue()
+                        && ConfigManager.autoFishAutoFlayTimingDisableInPartyIfBigFishNearby.getValue()));
     }
 
     public boolean isBigMob(int entityId) {
