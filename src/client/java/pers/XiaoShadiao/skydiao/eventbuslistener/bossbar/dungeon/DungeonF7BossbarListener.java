@@ -425,6 +425,16 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
 
     private long lastMsgTime;
 
+    private boolean shouldTrackSimonSays() {
+        if (ConfigManager.f7SimonSaysSolver.getValue()) return true;
+        // 独立的进度播报只在玩家按下开始按钮后需要读取灯和按钮。
+        if (!isDoingSimonSays) return false;
+        for (var message : ConfigManager.dungeonf7msgbotsimonsays) {
+            if (!message.getValue().isBlank()) return true;
+        }
+        return false;
+    }
+
     private boolean onIngameClick(CustomFabricEvents.ClickType clickType) {
 
         if(mc.player == null || mc.level == null /*|| isInMasterDungeonFloor() */|| (!passWatcherFlag && !isInCorrectDungeon())) return false;
@@ -435,6 +445,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
             isDoingSimonSays = true;
         }
 
+        if (!ConfigManager.f7SimonSaysSolver.getValue()) return false;
         if(clickType == CustomFabricEvents.ClickType.RIGHT) {
             if (mc.hitResult instanceof BlockHitResult hitResult) {
                 BlockPos pos = hitResult.getBlockPos();
@@ -442,13 +453,12 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
 
                 boolean sneak = mc.player.hasPose(Pose.CROUCHING);
                 if (((index != ssCursor && index != -1) || (index == -1 && BoundingBox.fromCorners(new BlockPos(110, 123, 92), new BlockPos(110, 120, 95)).isInside(pos)))) {
+                    if (sneak || !ConfigManager.f7SimonSaysSolverBlockWrongClicks.getValue()) return false;
                     if(System.currentTimeMillis() - lastMsgTime > 1000) {
                         lastMsgTime = System.currentTimeMillis();
                         ToolList.printChatMessage(Component.literal("§a[小沙雕] §e小沙雕阻止了你错误的点击, 若要绕过限制, 保持潜行后点击即可"));
                     }
-                    if(!sneak) {
-                        return ConfigManager.f7SimonSaysSolverBlockWrongClicks.getValue();
-                    }
+                    return true;
                 } else if (index != -1) {
                     ssCursor++;
                 }
@@ -709,7 +719,7 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
         } else {
             stage3LeapTip = false;
         }
-        if(currentStage == 3) {
+        if (currentStage == 3 && shouldTrackSimonSays()) {
             lastSimonSaysButtonCount = simonSaysButtonCount;
             int temp = 0;
             for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(110, 123, 92), new BlockPos(110, 120, 95))) {
@@ -732,6 +742,13 @@ public class DungeonF7BossbarListener extends AbstractDungeonBossbar {
                 targetsimonSaysButton.clear();
                 ssCursor = 0;
             }
+        } else if (currentStage == 3) {
+            isDoingSimonSays = false;
+            targetsimonSaysButton.clear();
+            ssCursor = 0;
+            simonSaysButtonCount = 0;
+        }
+        if (currentStage == 3) {
             boolean inArea = ToolList.getInstance().isEntityInArea(mc.player, new BlockPos(50, 115, 54), new BlockPos(58, 122, 57));
             if (inArea && !enteredGoldorCoreTunnel) {
                 enteredGoldorCoreTunnel = true;
