@@ -26,6 +26,7 @@ import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.eventbuslistener.IDungeonListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.screen.F7TerminalScreen;
+import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
 import java.util.*;
@@ -112,7 +113,7 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
     }
 
     private void onChat(Component component, boolean b) {
-        if (!ConfigManager.dungeonf7autoterm.getValue()) return;
+        if (!ConfigManager.dungeonf7autoterm.getValue() || lastClick == null) return;
         String message = ToolList.getInstance().deleteColorCode(component.getString());
         if("Already selected!".equals(message)) {
             blacklistedSlots.add(lastClick.slot.index);
@@ -121,7 +122,30 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
 
     private int currentMelodyLine;
 
+    private boolean hasMelodyProgressMessages() {
+        for (var message : ConfigManager.dungeonf7msgbotmelody) {
+            if (!message.getValue().isBlank()) return true;
+        }
+        return false;
+    }
+
+    private void clearAutoClicks() {
+        pendingClick = null;
+        lastClick = null;
+        clickedCounter = 0;
+        blacklistedSlots.clear();
+    }
+
     private void onClientTick(Minecraft mc) {
+        if (currentTerminal == null) return;
+        boolean autoClick = ConfigManager.dungeonf7autoterm.getValue();
+        if (!autoClick) {
+            clearAutoClicks();
+            if (currentTerminal != TerminalType.MELODY || !hasMelodyProgressMessages()) {
+                currentTerminal = null;
+                return;
+            }
+        }
         if(mc.player == null || mc.level == null || !(mc.gui.screen() instanceof AbstractContainerScreen<?> containerScreen)) {
             if(currentTerminal == TerminalType.MELODY && mc.gui.screen() == null) {
                 if(currentMelodyLine == 2) {
@@ -130,7 +154,7 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
                     sendDungeonF7ChatMessage(ConfigManager.dungeonf7msgbotmelody[2].getValue());
                 }
             }
-            blacklistedSlots.clear();
+            clearAutoClicks();
             currentTerminal = null;
             return;
         }
@@ -146,40 +170,12 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
                 clickedCounter = 0;
             }
             if (carriedItem.isEmpty() || (clickedCounter <= 1 && enableNoForceDelayClick())) {
-                Slot[][] slots = ToolList.getInstance().mapSlotsToArray(menu);
+                if (currentTerminal == TerminalType.MELODY) {
+                    updateMelody(menu, autoClick);
+                    return;
+                }
                 List<Slot> slots1 = menu.slots.stream().filter(slot -> slot.container != mc.player.getInventory()).toList();
                 switch (currentTerminal) {
-                    case MELODY -> {
-                        int col = -1;
-                        for (int i = 0; i < slots.length; i++) {
-                            Slot slot = slots[i][0];
-                            if (slot.getItem().getItem() == Items.STAINED_GLASS_PANE.magenta()) {
-                                col = i;
-                                break;
-                            }
-                        }
-                        if (col != -1) {
-                            for (int i = 0; i < slots[col].length; i++) {
-                                boolean breakFlag = false;
-                                Slot slot = slots[col][i];
-                                if (slot.getItem().getItem() == Items.STAINED_GLASS_PANE.lime()) {
-                                    if (slots[7][i].getItem().getItem() == Items.DYED_TERRACOTTA.lime()) {
-                                        pendingClick = new Click(false, menu.containerId, slots[7][i]);
-                                        breakFlag = true;
-                                    }
-                                }
-                                if (slot.getItem().getItem() == Items.STAINED_GLASS_PANE.lime() || slot.getItem().getItem() == Items.STAINED_GLASS_PANE.red()) {
-                                    int tempLine = Mth.clamp(i - 2, -1, 2);
-                                    if (currentMelodyLine != tempLine) {
-                                        currentMelodyLine = tempLine;
-                                        int clamp = Mth.clamp(currentMelodyLine, -1, 2);
-                                        if(clamp >= 0) sendDungeonF7ChatMessage(ConfigManager.dungeonf7msgbotmelody[clamp].getValue());
-                                    }
-                                }
-                                if(breakFlag) break;
-                            }
-                        }
-                    }
                     case ON_OFF -> {
                         for (Slot slot : slots1) {
                             if (slot.getItem().getItem() == Items.STAINED_GLASS_PANE.red() && !blacklistedSlots.contains(slot.index)) {
@@ -267,6 +263,31 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
         }
     }
 
+    // Melody 播报独立于自动点击，只需读取顶行和目标列。
+    private void updateMelody(ChestMenu menu, boolean autoClick) {
+        for (int col = 0; col < 9; col++) {
+            if (menu.slots.get(col).getItem().getItem() != Items.STAINED_GLASS_PANE.magenta()) continue;
+            for (int row = 0; row < menu.getRowCount(); row++) {
+                Item pane = menu.slots.get(row * 9 + col).getItem().getItem();
+                boolean aligned = pane == Items.STAINED_GLASS_PANE.lime();
+                if (!aligned && pane != Items.STAINED_GLASS_PANE.red()) continue;
+                int line = Mth.clamp(row - 2, -1, 2);
+                if (currentMelodyLine != line) {
+                    currentMelodyLine = line;
+                    if (line >= 0) sendDungeonF7ChatMessage(ConfigManager.dungeonf7msgbotmelody[line].getValue());
+                }
+                if (aligned) {
+                    Slot button = menu.slots.get(row * 9 + 7);
+                    if (button.getItem().getItem() == Items.DYED_TERRACOTTA.lime()) {
+                        if (autoClick) pendingClick = new Click(false, menu.containerId, button);
+                        return;
+                    }
+                }
+            }
+            return;
+        }
+    }
+
     private boolean enableNoForceDelayClick() {
         return true;
     }
@@ -285,25 +306,33 @@ public class F7AutoTerminal extends AbstractListener implements IDungeonListener
     }
 
     private void afterScreenInit(Minecraft mc, Screen screen, int scaledWidth, int scaledHeight) {
-        a:{
-            for (TerminalType value : TerminalType.values()) {
-                if (value.testScreen(this, screen)) {
-                    if(currentTerminal != value) {
-                        openScreenTime = System.currentTimeMillis();
-                        if(value == TerminalType.MELODY) {
-                            openScreenTime += 150;
-                            currentMelodyLine = -1;
-                            sendDungeonF7ChatMessage(ConfigManager.dungeonf7msgbotmelodystart.getValue());
-                        }
-                    }
-                    currentTerminal = value;
-                    pendingClick = null;
-                    ScreenEvents.afterExtract(screen).register(this::afterScreenRender);
-
-                    break a;
+        boolean autoClick = ConfigManager.dungeonf7autoterm.getValue();
+        TerminalType detected = null;
+        if (autoClick) {
+            for (TerminalType type : TerminalType.values()) {
+                if (type.testScreen(this, screen)) {
+                    detected = type;
+                    break;
                 }
             }
-            currentTerminal = null;
+        } else if (screen instanceof AbstractContainerScreen<?> && StatusManager.get().isInDungeon()
+                && (!ConfigManager.dungeonf7msgbotmelodystart.getValue().isBlank() || hasMelodyProgressMessages())
+                && TerminalType.MELODY.testScreen(this, screen)) {
+            detected = TerminalType.MELODY;
+        }
+        if (!autoClick || detected != currentTerminal) clearAutoClicks();
+        if (detected != null && detected != currentTerminal) {
+            openScreenTime = System.currentTimeMillis();
+            if (detected == TerminalType.MELODY) {
+                openScreenTime += 150;
+                currentMelodyLine = -1;
+                sendDungeonF7ChatMessage(ConfigManager.dungeonf7msgbotmelodystart.getValue());
+            }
+        }
+        currentTerminal = detected;
+        pendingClick = null;
+        if (autoClick && detected != null) {
+            ScreenEvents.afterExtract(screen).register(this::afterScreenRender);
         }
     }
 

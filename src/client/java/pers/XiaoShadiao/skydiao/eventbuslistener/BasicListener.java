@@ -74,7 +74,6 @@ import pers.XiaoShadiao.skydiao.screen.partyfinder.PartyListScreen;
 import pers.XiaoShadiao.skydiao.utils.*;
 import pers.XiaoShadiao.skydiao.utils.autoupdater.AutoUpdater;
 import pers.XiaoShadiao.skydiao.utils.blivesensitiveword.ServerIdSpoofer;
-import pers.XiaoShadiao.skydiao.utils.dungeon.DungeonMapRepository;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.MinecraftLogin;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.XSDSafeSession;
 import pers.XiaoShadiao.skydiao.utils.musicplayer.PlayerThread;
@@ -594,8 +593,6 @@ public class BasicListener extends AbstractListener {
             }, 80);
         }
         TabReader.clearCache();
-
-        DungeonMapRepository.INSTANCE.ensureDownloadedAsync();
     }
 
     private int afkHoldTick;
