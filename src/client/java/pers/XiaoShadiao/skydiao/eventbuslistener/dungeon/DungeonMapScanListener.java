@@ -67,7 +67,14 @@ public class DungeonMapScanListener extends AbstractListener {
     /** 透视扫失败的格子隔这么久（tick）再试，避免一次失败就永久放弃（区块没加载好、玩家高度不对等）。 */
     private static final int XRAY_RETRY_TICKS = 400;
 
-    private static volatile Snapshot current;
+    /** 停用时直接丢弃会话，避免正在运行的扫描把旧快照写回新会话。 */
+    private static volatile ScanSession session;
+
+    private static final class ScanSession {
+        final CompletableFuture<Void> download = DungeonMapRepository.INSTANCE.ensureDownloadedAsync();
+        volatile Snapshot current;
+        boolean prefetched;
+    }
 
     /** 抓包线程也会读这几个字段，所以用 volatile。 */
     private volatile long tick;
@@ -115,7 +122,6 @@ public class DungeonMapScanListener extends AbstractListener {
     private volatile long lastPlayerCell = Long.MIN_VALUE;
     /** 在换房间后的这段时间里，动作栏的秘密数还不属于新房间。 */
     private volatile long secretPauseUntil = Long.MIN_VALUE;
-    private boolean prefetched;
     /** 进本后先攒这么多 tick 再开始透视，避开开局区块加载和卡顿。 */
     private long xrayStartTick = Long.MAX_VALUE;
     /** 透视要用的非普通房间模板，按形状一个一个慢慢解压。 */
@@ -137,7 +143,30 @@ public class DungeonMapScanListener extends AbstractListener {
     private static final int DOOR_BUDGET = 10;
     /** 当前扫描结果，未初始化或不在可用状态时为 {@code null}。 */
     public static Snapshot getCurrent() {
-        return current;
+        ScanSession active = session;
+        return active == null ? null : active.current;
+    }
+
+    private static boolean needsMap() {
+        return ConfigManager.dungeonMapHudRender.getValue()
+                || ConfigManager.dungeonSecretsHud.getValue()
+                || ConfigManager.dungeonSecretWaypoint.getValue() != 0
+                || ConfigManager.dungeonTipIfCleared.getValue()
+                || ConfigManager.dungeonTipIfAllSecretFound.getValue()
+                || ConfigManager.dungeonPuzzleHelper.getValue()
+                || ConfigManager.dungeonLeapMenu.getValue()
+                || (ConfigManager.dungeonDoorESP.getValue() && ConfigManager.dungeonMapXray.getValue());
+    }
+
+    /** 仅在启动、换世界或从关闭切到开启时请求预下载。停用时保留同一层已找到的 Mort。 */
+    private void updateDemand() {
+        if (needsMap()) {
+            if (session == null) session = new ScanSession();
+        } else if (session != null) {
+            session = null;
+            playerPixel = null;
+            nextScanTick = 0;
+        }
     }
 
     @Override
@@ -147,6 +176,7 @@ public class DungeonMapScanListener extends AbstractListener {
 
     @Override
     public void registerListeners() {
+        updateDemand();
         ClientTickEvents.START_CLIENT_TICK.register(this::onTick);
         CustomFabricEvents.CLIENT_PACKET_EVENT.register(this::onPacket);
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(this::onUnload);
@@ -154,6 +184,7 @@ public class DungeonMapScanListener extends AbstractListener {
 
     private void onUnload(Minecraft mc, ClientLevel level) {
         reset(level);
+        updateDemand();
     }
 
     /**
@@ -162,8 +193,11 @@ public class DungeonMapScanListener extends AbstractListener {
      */
     private void onTick(Minecraft mc) {
         if (mc.level != lastLevel.get()) reset(mc.level);
+        updateDemand();
+        ScanSession active = session;
+        if (active == null) return;
         if (mc.level == null || mc.player == null) {
-            current = null;
+            active.current = null;
             return;
         }
         if (!StatusManager.get().isInDungeon()) return;
@@ -230,25 +264,31 @@ public class DungeonMapScanListener extends AbstractListener {
     /** 一轮完整扫描：房间识别、透视、门推断和快照生成。 */
     private void scanTick() {
         synchronized (scanLock) {
+            ScanSession active = session;
+            if (active == null || !active.download.isDone()) return;
             scanMatched = false;
             Minecraft mc = Minecraft.getInstance();
             int[] playerPixel = this.playerPixel;
             if (mc.level == null || mc.player == null || map == null || playerPixel == null) return;
 
-            if (!prefetched) {
+            if (!active.prefetched) {
                 // 房间模板首次解压要 1 秒多，丢到后台线程，别在客户端主线程上卡住；
                 // 透视要用的其他形状模板不急着全解压，隔一段时间一个，避免开局 CPU 打满
-                prefetched = true;
+                active.prefetched = true;
                 // 解密房最影响体验，解压完普通房后紧接着预热解密房；陷阱/小 Boss 按间隔慢慢来
-                CompletableFuture.runAsync(() -> DungeonRoomData.roomsFor(DungeonRoomType.ROOM))
-                        .thenRunAsync(() -> DungeonRoomData.roomsFor(DungeonRoomType.PUZZLE));
+                CompletableFuture.runAsync(() -> {
+                    if (session == active) DungeonRoomData.roomsFor(DungeonRoomType.ROOM);
+                    if (session == active) DungeonRoomData.roomsFor(DungeonRoomType.PUZZLE);
+                });
                 xrayStartTick = tick + XRAY_START_DELAY;
                 nextShapeTick = tick + SHAPE_INTERVAL;
             }
             if (!shapeQueue.isEmpty() && tick >= nextShapeTick) {
                 nextShapeTick = tick + SHAPE_INTERVAL;
                 DungeonRoomType shape = shapeQueue.poll();
-                CompletableFuture.runAsync(() -> DungeonRoomData.roomsFor(shape));
+                CompletableFuture.runAsync(() -> {
+                    if (session == active) DungeonRoomData.roomsFor(shape);
+                });
             }
 
             if (mapEntrance == null) {
@@ -263,7 +303,7 @@ public class DungeonMapScanListener extends AbstractListener {
             DungeonRoomType type = DungeonRoomType.byColor(
                     DungeonMapUtils.color(map, playerMapCell[0], playerMapCell[1]));
             if (type == null) {
-                current = null;
+                active.current = null;
                 return;
             }
 
@@ -316,6 +356,7 @@ public class DungeonMapScanListener extends AbstractListener {
                 }
             }
 
+            if (session != active) return;
             if (ConfigManager.dungeonMapXray.getValue()) {
                 // 刚进本时区块还在加载、客户端也卡，先缓一缓再开始透视，免得开局顿一下
                 if (tick > xrayStartTick) xrayScan(mc);
@@ -325,9 +366,10 @@ public class DungeonMapScanListener extends AbstractListener {
                 xraySpecial.clear();
             }
 
+            if (session != active) return;
             List<Snapshot.RoomView> views = buildRooms();
             scanMatched = room != null;
-            current = new Snapshot(map, type, playerPixel, playerMapCell, playerCell,
+            active.current = new Snapshot(map, type, playerPixel, playerMapCell, playerCell,
                     room == null ? null : room.match(),
                     room == null ? DungeonCheckmark.NONE : scanCheckmark(room.match().segments(), type),
                     physicalEntrance.clone(), mapEntrance.clone(), mapRoomSize, views, buildDoors(views),
@@ -361,6 +403,7 @@ public class DungeonMapScanListener extends AbstractListener {
      * <p>直接抓包而不是监听聊天栏：部分 mod 会把动作栏消息替换或吞掉，监听消息事件会漏掉。
      */
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
+        if (session == null) return false;
         if (packet instanceof ClientboundSystemChatPacket(Component content, boolean overlay) && overlay) {
             String message = ToolList.getInstance().deleteColorCode(content.getString());
             Matcher matcher = SECRETS_PATTERN.matcher(message);
@@ -1146,7 +1189,7 @@ public class DungeonMapScanListener extends AbstractListener {
             mortCell = null;
             shapeQueue.clear();
             shapeQueue.addAll(List.of(DungeonRoomType.TRAP, DungeonRoomType.MINIBOSS));
-            current = null;
+            session = null;
         }
     }
 
