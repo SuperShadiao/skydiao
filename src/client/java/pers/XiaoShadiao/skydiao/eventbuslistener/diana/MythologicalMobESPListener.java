@@ -41,7 +41,7 @@ public class MythologicalMobESPListener extends AbstractListener {
     }
 
     private void onRenderWorld(LevelRenderContext context) {
-        if (!ConfigManager.mythologicalMobESP.getValue() || mc.level == null || mc.player == null) {
+        if (!ConfigManager.mythologicalMobESP.getValue() || !dianaHelperListener.isEnabled()) {
             return;
         }
 

@@ -1372,11 +1372,11 @@
     },
     "dianahelper": {
       "configname": "§eDiana 挖宝助手",
-      "description": "§e总开关: 铲子粒子猜点、粒子箭猜点、埋点类型识别、稀有怪坐标共享和 warp 建议; 关闭后这些功能全部失效"
+      "description": "§e关闭此总开关会停用铲子粒子猜点、粒子箭猜点、埋点类型识别、神话怪 ESP、稀有怪坐标共享和 warp 建议。"
     },
     "mythologicalmobesp": {
       "configname": "§e神话怪 ESP",
-      "description": "§e高亮神话怪: 深绿色为普通神话怪, 粉红色为同时带有两个图标的特殊神话怪"
+      "description": "§e开启 Diana 挖宝助手后，在 Hub 高亮神话怪。深绿色为普通神话怪，粉红色为同时带有两个图标的特殊神话怪。"
     },
     "dianasphinxanswer": {
       "configname": "§eDiana 自动回答 Sphinx",
