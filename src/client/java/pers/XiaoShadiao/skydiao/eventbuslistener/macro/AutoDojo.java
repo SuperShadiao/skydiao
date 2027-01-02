@@ -47,7 +47,12 @@ public class AutoDojo extends AbstractListener implements IMacro {
     private BlockPos currentTargetSwiftBlockPos = swiftStartPos;
     private BlockPos lastSwiftBlockPos = swiftStartPos;
 
-    private final AimHelper aimHelper = new AimHelper(1.5);
+    private final AimHelper aimHelper = new AimHelper(1.5) {
+        @Override
+        public boolean shouldUpdate() {
+            return isMacroActive() && super.shouldUpdate();
+        }
+    };
 
     private int leftClickCD = 0;
 
@@ -87,6 +92,7 @@ public class AutoDojo extends AbstractListener implements IMacro {
     }
 
     private boolean onMouseEvent(long windowsHandle, CustomFabricEvents.ClickType clickType, int pressState) {
+        if (!isMacroActive()) return false;
         switch(currentDojo) {
             case DISCIPLINE -> {
                 int targetItemIndex = getDisciplineItemSlotIndex();
@@ -126,24 +132,40 @@ public class AutoDojo extends AbstractListener implements IMacro {
         }
         return -1;
     }
+
     private void onWorldUnload(Minecraft mc, ClientLevel level) {
+        stopDojo();
+    }
+
+    private void stopDojo() {
+        if (currentDojo == DojoType.NONE) return;
+        // 仅释放当前项目使用的按键，避免影响其他辅助功能。
+        if (currentDojo == DojoType.SWIFT || currentDojo == DojoType.CONTROL) {
+            InputSimulator.setForward(false);
+            InputSimulator.setBackward(false);
+            InputSimulator.setLeft(false);
+            InputSimulator.setRight(false);
+        }
+        if (currentDojo == DojoType.SWIFT) {
+            InputSimulator.setSprint(false);
+            InputSimulator.setJump(false);
+        } else if (currentDojo == DojoType.MASTERY) {
+            InputSimulator.releaseRightClick();
+        }
         currentDojo = DojoType.NONE;
+        currentSwiftBlockPos = lastSwiftBlockPos = currentTargetSwiftBlockPos = swiftStartPos;
+        startControlPos = null;
+        currentControlTargetEntity = null;
+        controlAverageTick = 0;
+        jumpCounter = leftClickCD = releaseMasteryRightClickCount = 0;
+        masteryTargetPoses.clear();
     }
 
     private void onStartTick(Minecraft mc) {
-        if(mc.player == null || mc.level == null) return;
-
-        if (mc.player.getY() > 107 && currentDojo != DojoType.NONE) {
-            currentDojo = DojoType.NONE;
-            currentSwiftBlockPos = swiftStartPos;
-            lastSwiftBlockPos = swiftStartPos;
-            currentTargetSwiftBlockPos = swiftStartPos;
-
-            startControlPos = null;
-            currentControlTargetEntity = null;
-            jumpCounter = 0;
-            masteryTargetPoses.clear();
-            InputSimulator.releaseAllKey();
+        if (currentDojo == DojoType.NONE) return;
+        if (!ConfigManager.autoDojo.getValue() || mc.player == null || mc.level == null || mc.player.getY() > 107) {
+            stopDojo();
+            return;
         }
 
         switch (currentDojo) {
@@ -327,7 +349,7 @@ public class AutoDojo extends AbstractListener implements IMacro {
     }
 
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
-        if(currentDojo == DojoType.SWIFT) {
+        if (isDoingSwiftness() && mc.level != null && mc.player != null) {
             if(packet instanceof ClientboundBlockUpdatePacket blockPacket) {
                 BlockPos blockPos = blockPacket.getPos();
                 BlockState blockState = blockPacket.getBlockState();
@@ -358,16 +380,15 @@ public class AutoDojo extends AbstractListener implements IMacro {
         String message = ToolList.getInstance().deleteColorCode(component.getString()).trim();
         Stream.of(DojoType.values()).filter(t -> t.chatMessage.equals(message)).findFirst().ifPresent(dojoType -> {
 
-            ToolList.addThreadedTask(() -> {
-                Thread.sleep(1000);
+            stopDojo();
+            currentDojo = dojoType;
+            delayTickExecutor.delayExec(() -> {
+                if (currentDojo != dojoType || !isMacroActive()) return;
                 ToolList.printChatMessage(Component.literal("§a[小沙雕] 小沙雕的Auto Dojo在该项目中可以" + (dojoType.fullAuto ? "§e全自动" : "§6半自动") + "§a工作"));
                 if(dojoType == DojoType.SWIFT) {
                     ToolList.printChatMessage(Component.literal("§a[小沙雕] §e请注意, 请在本项目中关闭强制疾跑!"));
                 }
-                return null;
-            });
-
-            currentDojo = dojoType;
+            }, 20);
         });
     }
 
@@ -382,11 +403,11 @@ public class AutoDojo extends AbstractListener implements IMacro {
 
     @Override
     public boolean isMacroActive() {
-        return currentDojo == DojoType.NONE || currentDojo == null;
+        return currentDojo != DojoType.NONE && ConfigManager.autoDojo.getValue();
     }
 
     public boolean isDoingSwiftness() {
-        return currentDojo == DojoType.SWIFT;
+        return currentDojo == DojoType.SWIFT && ConfigManager.autoDojo.getValue();
     }
 
     @Override
