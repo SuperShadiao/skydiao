@@ -70,9 +70,6 @@ public class RareDropListener extends AbstractListener {
         ClientReceiveMessageEvents.ALLOW_GAME.register(this::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register(this::onWorldChange);
-        if (!NeuItemRepository.INSTANCE.isLoaded()) {
-            NeuItemRepository.INSTANCE.refreshAsync(false);
-        }
     }
 
     private boolean onChat(Component text, boolean overlay) {

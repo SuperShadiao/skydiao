@@ -6,6 +6,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
+import pers.XiaoShadiao.skydiao.utils.RefreshTask;
 import pers.XiaoShadiao.skydiao.utils.FetchFailureNotifier;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -22,8 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
 
 /**
  * 博物馆数据管理：从 skb.xiaoshadiao.club 拉取可捐赠物品目录与当前 profile 的已捐赠集合。
@@ -62,7 +63,7 @@ public final class MuseumDataManager {
     private static volatile boolean apiDisabled;
     private static volatile long profileUpdatedAt;
 
-    private static ScheduledExecutorService executor;
+    private static ExecutorService executor;
 
     private MuseumDataManager() {
     }
@@ -70,19 +71,20 @@ public final class MuseumDataManager {
     public static synchronized void init() {
         if (executor != null) return;
 
-        executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "skydiao-museum-data");
             thread.setDaemon(true);
             return thread;
         });
 
-        executor.execute(() -> runSafely(MuseumDataManager::refreshAll));
-        executor.scheduleWithFixedDelay(
-                () -> runSafely(MuseumDataManager::refreshCatalog),
-                CATALOG_INTERVAL_MS, CATALOG_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        executor.scheduleWithFixedDelay(
-                () -> runSafely(MuseumDataManager::refreshProfile),
-                PROFILE_INTERVAL_MS, PROFILE_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        RefreshTask.register(executor, ConfigManager.itemMuseumDonateStateTooltip::getValue, () -> {
+            runSafely(MuseumDataManager::refreshCatalog);
+            return CATALOG_INTERVAL_MS;
+        });
+        RefreshTask.register(executor, ConfigManager.itemMuseumDonateStateTooltip::getValue, () -> {
+            runSafely(MuseumDataManager::refreshProfile);
+            return PROFILE_INTERVAL_MS;
+        });
     }
 
     // ------------------------------------------------------------------
@@ -138,11 +140,6 @@ public final class MuseumDataManager {
     // ------------------------------------------------------------------
     // 刷新
     // ------------------------------------------------------------------
-
-    private static void refreshAll() {
-        refreshCatalog();
-        refreshProfile();
-    }
 
     private static void refreshCatalog() {
         JsonObject root = getJson(CATALOG_URL);

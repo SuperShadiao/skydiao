@@ -9,6 +9,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
+import pers.XiaoShadiao.skydiao.utils.RefreshTask;
 import pers.XiaoShadiao.skydiao.utils.FetchFailureNotifier;
 import pers.XiaoShadiao.skydiao.utils.itemprice.itemvalue.ItemValueCalculator;
 import pers.XiaoShadiao.skydiao.utils.itemprice.itemvalue.SkyblockItemInfo;
@@ -22,8 +24,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
 
 /**
  * Est. Item Value（物品估值），行为对齐 Skyblocker 的 EstimatedItemValueTooltip。
@@ -50,7 +51,7 @@ public final class NetworthDataManager {
     private static volatile Map<String, SkyblockItemInfo> itemData = Map.of();
     /** 子物品 id -> 父物品 id，用于 Kuudra 装备的进阶链估值 */
     private static volatile Map<String, String> itemParents = Map.of();
-    private static ScheduledExecutorService executor;
+    private static ExecutorService executor;
 
     private NetworthDataManager() {
     }
@@ -58,13 +59,14 @@ public final class NetworthDataManager {
     public static synchronized void init() {
         if (executor != null) return;
 
-        executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "skydiao-item-value-data");
             thread.setDaemon(true);
             return thread;
         });
 
-        scheduleNext(0L);
+        RefreshTask.register(executor, ConfigManager.itemPriceTooltip::getValue,
+                () -> refresh() ? REFRESH_INTERVAL_MS : RETRY_INTERVAL_MS);
     }
 
     public static boolean isReady() {
@@ -104,13 +106,6 @@ public final class NetworthDataManager {
     private static double getPrice(String skyblockId) {
         Double price = PriceDataManager.getPrice(skyblockId, true, true);
         return price == null ? 0 : price;
-    }
-
-    private static void scheduleNext(long delayMs) {
-        executor.schedule(() -> {
-            boolean success = refresh();
-            scheduleNext(success ? REFRESH_INTERVAL_MS : RETRY_INTERVAL_MS);
-        }, delayMs, TimeUnit.MILLISECONDS);
     }
 
     private static boolean refresh() {

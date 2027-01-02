@@ -5,7 +5,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
-import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 import pers.XiaoShadiao.skydiao.utils.profit.IProfitTracker;
 
 import java.util.ArrayList;
@@ -45,9 +44,6 @@ public class CorpseProfitListener extends AbstractMiningListener implements IPro
     @Override
     public void registerListeners() {
         ClientReceiveMessageEvents.ALLOW_GAME.register(this::onChat);
-        if (!NeuItemRepository.INSTANCE.isLoaded()) {
-            NeuItemRepository.INSTANCE.refreshAsync(false);
-        }
     }
 
     private boolean onChat(Component text, boolean overlay) {

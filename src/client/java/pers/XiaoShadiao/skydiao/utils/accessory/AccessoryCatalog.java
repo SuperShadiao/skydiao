@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.utils.RefreshTask;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 
 import java.net.URI;
@@ -19,8 +20,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
 
 /**
  * 配件目录：从后端拉取「配件 → 升级链 family / 档位 tier / 来源」数据。
@@ -46,7 +46,7 @@ public final class AccessoryCatalog {
     private static volatile String etag;
     private static volatile String updatedAt = "";
     private static volatile boolean loaded;
-    private static ScheduledExecutorService executor;
+    private static ExecutorService executor;
 
     /**
      * 单个配件信息。
@@ -72,24 +72,24 @@ public final class AccessoryCatalog {
     public static synchronized void init() {
         if (executor != null) return;
 
-        ensureLoaded();
-
-        executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "skydiao-accessory");
             thread.setDaemon(true);
             return thread;
         });
-        executor.execute(AccessoryCatalog::runSafely);
-        executor.scheduleWithFixedDelay(AccessoryCatalog::runSafely,
-                REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        RefreshTask.register(executor, ConfigManager.accessoryTooltip::getValue, () -> {
+            ensureLoaded();
+            runSafely();
+            return REFRESH_INTERVAL_MS;
+        });
     }
 
     public static void ensureLoaded() {
         if (loaded) return;
         synchronized (AccessoryCatalog.class) {
             if (loaded) return;
-            loaded = true;
             loadFromDisk();
+            loaded = true;
         }
     }
 
