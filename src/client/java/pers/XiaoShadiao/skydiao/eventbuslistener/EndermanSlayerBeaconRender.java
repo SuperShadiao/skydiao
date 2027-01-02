@@ -1,5 +1,6 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.core.BlockPos;
@@ -39,12 +40,17 @@ public class EndermanSlayerBeaconRender extends AbstractListener {
 
     @Override
     public void registerListeners() {
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> beaconPosSet.clear());
         CustomFabricEvents.CLIENT_PACKET_EVENT.register(this::onPacket);
         LevelRenderEvents.END_MAIN.register(this::onLastRender);
     }
 
     private void onLastRender(LevelRenderContext context) {
         if(mc.level == null || mc.player == null || !"combat_3".equals(StatusManager.get().getMode())) return;
+
+        if (!ConfigManager.endermanSlayerBeaconESP.getValue()) beaconPosSet.clear();
+        boolean drawEyes = ConfigManager.endermanSlayerEyeESP.getValue();
+        if (beaconPosSet.isEmpty() && !drawEyes) return;
 
         Iterator<BlockPos> it = beaconPosSet.iterator();
 
@@ -62,7 +68,7 @@ public class EndermanSlayerBeaconRender extends AbstractListener {
                 it.remove();
             }
         }
-        if(ConfigManager.endermanSlayerEyeESP.getValue()) {
+        if(drawEyes) {
             for (ArmorStand armorStand : mc.level.getEntitiesOfClass(ArmorStand.class, mc.player.getBoundingBox().inflate(20))) {
                 ItemStack itemStack = armorStand.getItemBySlot(EquipmentSlot.HEAD);
                 if(itemStack.getItem() == Items.PLAYER_HEAD && HeadTextures.NUKEKUBI.equals(ToolList.getInstance().getSkullBase64(itemStack))) {
@@ -80,10 +86,17 @@ public class EndermanSlayerBeaconRender extends AbstractListener {
     }
 
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
-        if(mc.player != null && ConfigManager.endermanSlayerBeaconESP.getValue()) {
+        if (mc.player != null && mc.level != null && ConfigManager.endermanSlayerBeaconESP.getValue()
+                && "combat_3".equals(StatusManager.get().getMode())) {
+            var level = mc.level;
             BiConsumer<BlockPos, BlockState> consumer = (pos, state) -> {
                 if (state.getBlock() instanceof BeaconBlock) {
-                    delayTickExecutor.delayExec(() -> beaconPosSet.add(pos.immutable()), 1);
+                    BlockPos beacon = pos.immutable();
+                    delayTickExecutor.delayExec(() -> {
+                        if (level == mc.level && ConfigManager.endermanSlayerBeaconESP.getValue()) {
+                            beaconPosSet.add(beacon);
+                        }
+                    }, 1);
                 }
             };
             if(packet instanceof ClientboundBlockUpdatePacket blockUpdatePacket) {
