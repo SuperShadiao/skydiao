@@ -3,9 +3,8 @@ package pers.XiaoShadiao.skydiao.config;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -706,15 +705,8 @@ public class ConfigManager {
         }
     }
 
-    private static final Int2ObjectMap<List<ConfigOption<?>>> tryToResetToDefaultMap = Int2ObjectMap.ofEntries(
-            Int2ObjectMap.entry(0, List.of(bossbar, bossbarShowHealth, bossbarAddTargetEntity)),
-            Int2ObjectMap.entry(1, List.of(dungeonRenderDangerousEnemy, dungeonKeyRender)),
-            Int2ObjectMap.entry(2, List.of(macroReplay, macroReplaySelfCleaning)),
-            Int2ObjectMap.entry(3, List.of(bossbar, starrailNotification, starrailNotificationSound)),
-            Int2ObjectMap.entry(5, List.of(dungeonf7msgbotsimonsaysstart, dungeonf7msgbotsimonsays1, dungeonf7msgbotsimonsays2, dungeonf7msgbotsimonsays3, dungeonf7msgbotsimonsays4, dungeonf7msgbotsimonsays5, dungeonf7msgbotmelodystart, dungeonf7msgbotmelody1, dungeonf7msgbotmelody2, dungeonf7msgbotmelody3, dungeonf7msgbotmelody4)),
-            Int2ObjectMap.entry(6, List.of(dynamicSpot)),
-            Int2ObjectMap.entry(7, List.of(statusBars))
-    );
+    // 仅供回退旧版时识别。历史重置不能区分旧默认值与用户主动选择的同一值。
+    private static final List<Integer> LEGACY_RESET_IDS = List.of(0, 1, 2, 3, 5, 6, 7);
 
     private static List<Boolean> savedReiOptions;
 
@@ -724,9 +716,11 @@ public class ConfigManager {
     }
 
     private static void readConfig() {
-        boolean needSave = false;
         try {
-            JsonObject jo = JsonParser.parseString(FileUtils.readFileToString(configFile, StandardCharsets.UTF_8)).getAsJsonObject();
+            // 缺失的选项保留构造时的默认值，已有的配置优先于历史重置记录。
+            JsonObject jo = configFile.exists()
+                    ? JsonParser.parseString(FileUtils.readFileToString(configFile, StandardCharsets.UTF_8)).getAsJsonObject()
+                    : new JsonObject();
             for (ConfigOption<?> option : optionList) {
                 if (jo.has(option.getName())) {
                     try {
@@ -752,7 +746,7 @@ public class ConfigManager {
                     }
                 }
             }
-            needSave = resetToDefault();
+            markLegacyResetsComplete();
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -770,14 +764,6 @@ public class ConfigManager {
                 }
             }
         } catch (Exception ignored) {}
-        // saveConfig 会同时写入 configExtraData, 必须等快捷键和锁定状态读取完再保存, 否则会被清空
-        if (needSave) {
-            try {
-                saveConfig();
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
     }
 
     public static final File capeFolder;
@@ -791,39 +777,29 @@ public class ConfigManager {
         checkDisabledConfigs();
     }
 
-    private static boolean resetToDefault() {
-        JsonArray ja;
-        try {
-            if (!configResetFlag.exists()) {
-                configResetFlag.createNewFile();
-                ja = new JsonArray();
-            } else {
-                ja = JsonParser.parseString(FileUtils.readFileToString(configResetFlag, StandardCharsets.UTF_8)).getAsJsonArray();
+    private static void markLegacyResetsComplete() throws IOException {
+        // 只补迁移记录，不回写主配置或快捷键、锁定状态。
+        Set<Integer> ids = new LinkedHashSet<>();
+        boolean repair = false;
+        if (configResetFlag.exists()) {
+            String content = FileUtils.readFileToString(configResetFlag, StandardCharsets.UTF_8);
+            try {
+                for (JsonElement entry : JsonParser.parseString(content).getAsJsonArray()) {
+                    try {
+                        ids.add(Integer.parseInt(entry.getAsJsonPrimitive().getAsString()));
+                    } catch (IllegalStateException | NumberFormatException invalidId) {
+                        repair = true;
+                    }
+                }
+            } catch (JsonParseException | IllegalStateException invalidFile) {
+                log.warn("配置迁移记录格式无效，将重新生成记录", invalidFile);
             }
-            for (JsonElement je : ja) {
-                je.getAsInt();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            ja = new JsonArray();
         }
+        if (!ids.addAll(LEGACY_RESET_IDS) && !repair) return;
 
-        Int2ObjectMap<List<ConfigOption<?>>> temp = new Int2ObjectOpenHashMap<>(tryToResetToDefaultMap);
-        for (JsonElement je : ja) {
-            temp.remove(je.getAsInt());
-        }
-        boolean flag = false;
-        for (Int2ObjectMap.Entry<List<ConfigOption<?>>> entry : temp.int2ObjectEntrySet()) {
-            flag = true;
-            ja.add(entry.getIntKey());
-            entry.getValue().forEach(ConfigOption::resetToDefault);
-        }
-        try {
-            FileUtils.writeStringToFile(configResetFlag, ja.toString(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        return flag;
+        JsonArray flags = new JsonArray();
+        ids.forEach(flags::add);
+        FileUtils.writeStringToFile(configResetFlag, flags.toString(), StandardCharsets.UTF_8);
     }
 
     private static void checkDisabledConfigs() {
