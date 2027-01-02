@@ -11,7 +11,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
-import pers.XiaoShadiao.skydiao.utils.ToolList;
+import pers.XiaoShadiao.skydiao.utils.StatusManager;
 import pers.XiaoShadiao.skydiao.utils.dungeon.RoomMatcher;
 import pers.XiaoShadiao.skydiao.utils.dungeon.puzzle.BlazeSolver;
 import pers.XiaoShadiao.skydiao.utils.dungeon.puzzle.BoulderSolver;
@@ -33,7 +33,7 @@ import java.util.List;
  */
 public class DungeonPuzzleSolverListener extends AbstractListener {
 
-    private List<DungeonPuzzleSolver> solvers = createSolvers();
+    private List<DungeonPuzzleSolver> solvers = List.of();
 
     private DungeonPuzzleSolver activeSolver;
     private RoomMatcher.Match activeRoom;
@@ -67,12 +67,16 @@ public class DungeonPuzzleSolverListener extends AbstractListener {
             reset();
             // 新的一局地牢：水房提示和 Quiz 状态都要重来
             WaterboardSolver.resetAnnouncement();
-            TriviaSolver.resetRunState();
         });
     }
 
+    private boolean enabled() {
+        return ConfigManager.dungeonPuzzleHelper.getValue() && mc.level != null && mc.player != null
+                && StatusManager.get().isInDungeon();
+    }
+
     private boolean onIngameClick(CustomFabricEvents.ClickType clickType) {
-        if (clickType != CustomFabricEvents.ClickType.RIGHT) return false;
+        if (clickType != CustomFabricEvents.ClickType.RIGHT || !enabled()) return false;
         if (activeSolver == null || activeRoom == null) return false;
         if (mc.hitResult instanceof BlockHitResult hit) {
             activeSolver.onUseBlock(hit.getBlockPos(), activeRoom);
@@ -81,6 +85,8 @@ public class DungeonPuzzleSolverListener extends AbstractListener {
     }
 
     private boolean onGameMessage(Component message, boolean overlay) {
+        if (!enabled()) return true;
+        if (solvers.isEmpty()) solvers = createSolvers();
         boolean allowed = true;
         if (activeSolver != null && activeRoom != null) {
             allowed = activeSolver.onGameMessage(message, overlay, activeRoom);
@@ -95,10 +101,12 @@ public class DungeonPuzzleSolverListener extends AbstractListener {
     }
 
     private void onTick(Minecraft mc) {
-        if (mc.level == null || mc.player == null || !ConfigManager.dungeonPuzzleHelper.getValue()) {
-            reset();
+        if (!enabled()) {
+            if (!solvers.isEmpty()) reset();
             return;
         }
+        // 只在实际需要时创建 Quiz 等解谜器，仍支持在房间外接收题目。
+        if (solvers.isEmpty()) solvers = createSolvers();
         DungeonMapScanListener.Snapshot snapshot = DungeonMapScanListener.getCurrent();
         RoomMatcher.Match room = snapshot == null ? null : snapshot.room();
 
@@ -130,8 +138,7 @@ public class DungeonPuzzleSolverListener extends AbstractListener {
         activeSolver = null;
         activeRoom = null;
 
-        if (ToolList.getInstance().isDevEnvironment()) {
-            solvers = createSolvers();
-        }
+        solvers = List.of();
+        TriviaSolver.resetRunState();
     }
 }

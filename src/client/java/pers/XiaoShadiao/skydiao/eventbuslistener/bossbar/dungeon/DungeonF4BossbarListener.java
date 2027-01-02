@@ -17,8 +17,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Ghast;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.E2AMappingListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
 import pers.XiaoShadiao.skydiao.hud.CustomBossbar;
@@ -90,22 +90,27 @@ public class DungeonF4BossbarListener extends AbstractDungeonBossbar {
     private void onClientTick(Minecraft mc) {
         if (mc.level == null || !isInCorrectDungeon()) return;
 
+        boolean trackProgress = ConfigManager.bossbar.getValue() || ConfigManager.starrailNotification.getValue();
+        if (!trackProgress) {
+            bearCharging = 0;
+            // 地图、Leap 和危险怪物标记也通过当前 Boss 判断是否已进入 Boss 房。
+            if (!ConfigManager.bossDrawESP.getValue()
+                    && !ConfigManager.dungeonMapHudRender.getValue()
+                    && !ConfigManager.dungeonLeapMenu.getValue()
+                    && !ConfigManager.dungeonRenderDangerousEnemy.getValue()) return;
+        }
+
         for (Entity temp : mc.level.entitiesForRendering()) {
-            LivingEntity living = temp.asLivingEntity();
-            E2AMappingListener.MobInfo mobInfo = e2AMappingListener.getMobInfo(living);
-            if(temp instanceof Ghast) {
-                if(mobInfo != null) {
-                    String armorStandName = mobInfo.armorStand.getName().getString();
-                    if(bossEntity != temp) {
-                        if(temp.getName().getString().equals(NAME.getString()) || armorStandName.contains(NAME.getString())) {
-                            bossEntity = (Ghast) temp;
-                            setCurrentStarRailBossBar(this);
-                            break;
-                        }
-                    }
-                }
+            if (!(temp instanceof Ghast ghast) || ghast == bossEntity) continue;
+            E2AMappingListener.MobInfo mobInfo = e2AMappingListener.getMobInfo(ghast);
+            if (mobInfo == null) continue;
+            if (ghast.getName().getString().equals(NAME.getString()) || mobInfo.armorStand.getName().getString().contains(NAME.getString())) {
+                bossEntity = ghast;
+                setCurrentStarRailBossBar(this);
+                break;
             }
         }
+        if (!trackProgress || bossEntity == null) return;
 
         /*
         34 77 7
@@ -121,16 +126,13 @@ public class DungeonF4BossbarListener extends AbstractDungeonBossbar {
         int y = 77;
 
         List<BlockPos> pos = new ArrayList<>();
-        if(bossEntity != null) {
-            for (BlockPos blockPos : BlockPos.betweenClosed(new BlockPos(mapBoundX2, y, mapBoundZ2), new BlockPos(mapBoundX1, y, mapBoundZ1))) {
-                Block block = mc.level.getBlockState(blockPos).getBlock();
-                if(
-                        mc.level.getBlockState(blockPos.east()).getBlock() != Blocks.AIR &&
-                                mc.level.getBlockState(blockPos.west()).getBlock() != Blocks.AIR &&
-                                mc.level.getBlockState(blockPos.north()).getBlock() != Blocks.AIR &&
-                                mc.level.getBlockState(blockPos.south()).getBlock() != Blocks.AIR
-                ) continue;
-                if(block == Blocks.SEA_LANTERN) pos.add(blockPos.immutable());
+        for (BlockPos blockPos : BlockPos.betweenClosed(new BlockPos(mapBoundX2, y, mapBoundZ2), new BlockPos(mapBoundX1, y, mapBoundZ1))) {
+            if (mc.level.getBlockState(blockPos).getBlock() != Blocks.SEA_LANTERN) continue;
+            if (mc.level.getBlockState(blockPos.east()).getBlock() == Blocks.AIR ||
+                    mc.level.getBlockState(blockPos.west()).getBlock() == Blocks.AIR ||
+                    mc.level.getBlockState(blockPos.north()).getBlock() == Blocks.AIR ||
+                    mc.level.getBlockState(blockPos.south()).getBlock() == Blocks.AIR) {
+                pos.add(blockPos.immutable());
             }
         }
         if(pos.isEmpty()) {
@@ -304,7 +306,8 @@ public class DungeonF4BossbarListener extends AbstractDungeonBossbar {
 
     @Override
     public void onBattleOver() {
-
+        bossEntity = null;
+        bearCharging = 0;
     }
 
     @Override

@@ -259,8 +259,9 @@ public final class TriviaSolver extends DungeonPuzzleSolver {
         checkedThisRoom = false;
     }
 
-    /** 换局/换层时才真正清空状态。 */
+    /** 换局、换层或关闭解谜助手时清空状态。 */
     public static void resetRunState() {
+        notifyFailure = false;
         currentSolution = "";
         solutions = Collections.emptyList();
     }
