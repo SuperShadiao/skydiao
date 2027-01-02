@@ -106,8 +106,16 @@ public class CrystalHollowMetalDetectorListener extends AbstractMiningListener {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((m, l) -> reset());
     }
 
+    private boolean enabled() {
+        return ConfigManager.crystalHollowHelper.getValue() && ConfigManager.crystalHollowMetalDetector.getValue();
+    }
+
     private void onStartTick(Minecraft mc) {
-        inMinesOfDivan = ConfigManager.crystalHollowMetalDetector.getValue() && isInCrystalHollows() && isInMinesOfDivan();
+        if (!enabled()) {
+            if (inMinesOfDivan || startedLooking) reset();
+            return;
+        }
+        inMinesOfDivan = isInCrystalHollows() && isInMinesOfDivan();
     }
 
     private boolean isInMinesOfDivan() {
@@ -119,7 +127,7 @@ public class CrystalHollowMetalDetectorListener extends AbstractMiningListener {
      * 处理动作栏中金属探测器的距离提示, 以及挖到宝藏后的重置消息.
      */
     private boolean onGameMessage(Component text, boolean overlay) {
-        if (!ConfigManager.crystalHollowMetalDetector.getValue() || !isInCrystalHollows()) return true;
+        if (!enabled() || !isInCrystalHollows()) return true;
         if (!overlay) {
             checkChestFound(text);
             return true;
@@ -147,7 +155,10 @@ public class CrystalHollowMetalDetectorListener extends AbstractMiningListener {
         if (/*distance == previousDistance && *//*playerPos.equals(previousPlayerPos)*/deltaMovement.x == 0 && deltaMovement.z == 0) {
             updatePossibleBlocks(distance, playerPos);
             if(possibleBlocks.isEmpty()) {
-                delayTickExecutor.delayExec(() -> onGameMessage(text, overlay), 2);
+                var level = mc.level;
+                delayTickExecutor.delayExec(() -> {
+                    if (startedLooking && level == mc.level) onGameMessage(text, overlay);
+                }, 2);
             }
         }
 
@@ -258,7 +269,7 @@ public class CrystalHollowMetalDetectorListener extends AbstractMiningListener {
     private void onLastRender(LevelRenderContext context) {
         //只在开启功能, 位于 Mines of Divan 且可能位置数量不多时渲染
         List<Vec3i> blocks = possibleBlocks;
-        if (!inMinesOfDivan || blocks.isEmpty() || blocks.size() > 8) return;
+        if (!enabled() || !inMinesOfDivan || blocks.isEmpty() || blocks.size() > 8) return;
 
         RenderUtils.WorldRender worldRenderLine = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.THROUGH_WALLS_LINE);
         RenderUtils.WorldRender worldRenderFill = RenderUtils.createWorldRenderInstance(context, CustomRenderPipeline.THROUGH_WALLS_FILL);
