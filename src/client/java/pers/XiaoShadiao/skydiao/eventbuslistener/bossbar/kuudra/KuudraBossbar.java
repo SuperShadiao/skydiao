@@ -69,10 +69,8 @@ public class KuudraBossbar extends AbstractBossbarListener {
     }
 
     private void onLastRender(LevelRenderContext context) {
-        if(mc.level == null || !"kuudra".equals(StatusManager.get().getMode()) || !ConfigManager.kuudraSupplyESP.getValue()) {
-            supplyPositions.clear();
-            return;
-        }
+        if (mc.level == null || !"kuudra".equals(StatusManager.get().getMode())
+                || !ConfigManager.kuudraSupplyESP.getValue()) return;
 
         RenderUtils.WorldRender wrLine = new RenderUtils.WorldRender(context, CustomRenderPipeline.THROUGH_WALLS_LINE);
         RenderUtils.WorldRender wrFill = new RenderUtils.WorldRender(context, CustomRenderPipeline.THROUGH_WALLS_FILL);
@@ -119,9 +117,10 @@ public class KuudraBossbar extends AbstractBossbarListener {
     }
 
     private void onTick(Minecraft mc) {
-        if(mc.level == null || !"kuudra".equals(StatusManager.get().getMode())) {
-            return;
-        }
+        boolean inKuudra = mc.level != null && "kuudra".equals(StatusManager.get().getMode());
+        boolean showSupplies = inKuudra && ConfigManager.kuudraSupplyESP.getValue();
+        if (!showSupplies && !supplyPositions.isEmpty()) supplyPositions.clear();
+        if (!inKuudra) return;
 
         if(bossEntity != null && !ToolList.getInstance().isEntityOnWorld(bossEntity)) {
             bossEntity = null;
@@ -152,8 +151,11 @@ public class KuudraBossbar extends AbstractBossbarListener {
         if(supplyRetrieved == MAX_SUPPLY_RETRIEVE) {
             innerPhase = 1;
         }
+        boolean trackBallista = innerPhase == 1 || innerPhase == 2;
+        boolean trackSupplies = showSupplies && (innerPhase == 0 || innerPhase == 2);
+        if (!trackBallista && !trackSupplies) return;
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if(innerPhase == 1 || innerPhase == 2) {
+            if (trackBallista) {
                 if(entity instanceof ArmorStand armorStand) {
                     String name = ToolList.getInstance().deleteColorCode(armorStand.getName().getString()).trim();
                     if(name.startsWith("Building Progress")) {
@@ -169,7 +171,7 @@ public class KuudraBossbar extends AbstractBossbarListener {
                     }
                 }
             }
-            if(innerPhase == 0 || innerPhase == 2) {
+            if (trackSupplies) {
                 if(entity instanceof Giant giant && giant.isInvisible() && giant.getY() < 78) {
                     supplyPositions.add(giant.getId());
                 }
