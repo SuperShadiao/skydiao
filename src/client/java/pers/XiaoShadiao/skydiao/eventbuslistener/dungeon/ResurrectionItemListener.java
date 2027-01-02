@@ -50,16 +50,14 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
 
         if (msg.matches("^Second Wind Activated! Your Spirit Mask saved your life!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonSpiritMaskTriggered.getValue());
-            if (!displayTitleStarRail("Spirit复活甲已触发!")) displayTitle("Spirit");
+            displayTitle("Spirit");
             spiritCD = 30 * 20;
-            dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Spirit", 0xFFFF4444, null));
-            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
+            dynamicSpotCooldown.show("⚠ Spirit");
         } else if (msg.matches("^Your (?:. )?Bonzo's Mask saved your life!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonBonzoTriggered.getValue());
-            if (!displayTitleStarRail("Bonzo复活甲已触发!")) displayTitle("Bonzo");
+            displayTitle("Bonzo");
             bonzoCD = 300 * 20;
-            dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Bonzo", 0xFFFF4444, null));
-            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
+            dynamicSpotCooldown.show("⚠ Bonzo");
             if(mc.player != null && mc.level != null) {
                 for (Component line : mc.player.getItemBySlot(EquipmentSlot.HEAD).getTooltipLines(Item.TooltipContext.of(mc.level), mc.player, TooltipFlag.NORMAL)) {
                     Matcher matcher = Pattern.compile("Cooldown: (\\d+)s").matcher(ToolList.getInstance().deleteColorCode(line.getString()));
@@ -71,19 +69,17 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
             }
         } else if (msg.matches("^Your Phoenix Pet saved you from certain death!$")) {
             sendDungeonF7ChatMessage(ConfigManager.dungeonPhoenixTriggered.getValue());
-            if (!displayTitleStarRail("Phoenix复活甲已触发!")) displayTitle("Phoenix");
+            displayTitle("Phoenix");
             phoenixCD = 60 * 20;
-            dynamicSpotCooldown.updateTempPart(DynamicSpotHUD.textPart(null, "⚠ Phoenix", 0xFFFF4444, null));
-            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, dynamicSpotCooldown, dynamicSpotCooldown);
+            dynamicSpotCooldown.show("⚠ Phoenix");
         }
     }
 
     private void displayTitle(String title) {
-        XSDHUD.bigTitle.updateTitleMsg(title, 1000);
-    }
-
-    private boolean displayTitleStarRail(String title) {
-        return addStarRailNotification(title, StarRailNotification.Type.warning);
+        if (!ConfigManager.resurrectionItemTriggeredTitle.getValue()) return;
+        if (!addStarRailNotification(title + "复活甲已触发!", StarRailNotification.Type.warning)) {
+            XSDHUD.bigTitle.updateTitleMsg(title, 1000);
+        }
     }
 
     @Override
@@ -135,9 +131,11 @@ public class ResurrectionItemListener extends AbstractListener implements IDunge
             return DynamicSpotHUD.iconPart(Identifier.fromNamespaceAndPath("skydiao", "cooldown"), DynamicSpotHUD.statusIcon("cooldown"), 0xFFFFFFFF, idlePart);
         }
 
-        private void updateTempPart(DynamicSpotHUD.IdlePart idlePart) {
-            tempPart = idlePart;
+        private void show(String warning) {
+            if (!ConfigManager.dynamicSpot.getValue()) return;
+            tempPart = DynamicSpotHUD.textPart(null, warning, 0xFFFF4444, null);
             lastUpdateTime = System.currentTimeMillis();
+            DynamicSpotHUD.replaceIdlePart(DynamicSpotHUD.USERNAME_PART_ID, this, this);
         }
 
     }

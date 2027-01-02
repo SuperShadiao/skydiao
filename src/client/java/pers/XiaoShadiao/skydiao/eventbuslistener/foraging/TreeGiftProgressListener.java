@@ -29,7 +29,8 @@ public class TreeGiftProgressListener extends AbstractForagingListener {
     }
 
     private void onStartTick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !ConfigManager.treeProgress.getValue() || !isInForagingArea()) {
+        if (mc.player == null || mc.level == null || !ConfigManager.bossbar.getValue()
+                || !ConfigManager.treeProgress.getValue() || !isInForagingArea()) {
             return;
         }
 

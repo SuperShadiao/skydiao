@@ -1,7 +1,10 @@
 package pers.XiaoShadiao.skydiao.eventbuslistener.foraging;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.network.chat.Component;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.hud.DynamicSpotHUD;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -32,10 +35,21 @@ public class ForagingSweepToDynamicSpotListener extends AbstractForagingListener
     @Override
     public void registerListeners() {
         ClientReceiveMessageEvents.ALLOW_GAME.register(this::onAllowChat);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> reset());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if ((sweep != null || logs != null || proTip != null) && !ConfigManager.dynamicSpot.getValue()) reset();
+        });
+    }
+
+    private void reset() {
+        sweep = logs = proTip = null;
     }
 
     private boolean onAllowChat(Component component, boolean b) {
-        if(!isInForagingArea()) return true;
+        if (!ConfigManager.dynamicSpot.getValue() || !isInForagingArea()) {
+            reset();
+            return true;
+        }
 
         String message = ToolList.getInstance().deleteColorCode(component.getString());
 
