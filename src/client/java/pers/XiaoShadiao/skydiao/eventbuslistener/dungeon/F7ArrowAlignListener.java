@@ -48,7 +48,7 @@ public class F7ArrowAlignListener extends AbstractListener implements IDungeonLi
     @Override
     public void registerListeners() {
         ClientTickEvents.START_CLIENT_TICK.register(this::onTick);
-        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((_, _) -> solveAfterTick = 10);
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((_, _) -> resetPuzzle());
         LevelRenderEvents.COLLECT_SUBMITS.register(this::onCollectSubmit);
         CustomFabricEvents.ON_INGAME_CLICK.register(this::onIngameClick);
     }
@@ -77,14 +77,24 @@ public class F7ArrowAlignListener extends AbstractListener implements IDungeonLi
         return false;
     }
 
+    private void resetPuzzle() {
+        remainClicks.clear();
+        solveAfterTick = 10;
+        lastMsgTime = 0;
+    }
+
     private void onCollectSubmit(LevelRenderContext context) {
+        if (!ConfigManager.f7ArrowAlignSolver.getValue()) return;
         for (Object2IntMap.Entry<ItemFrame> remainClickEntry : remainClicks.object2IntEntrySet()) {
             if(remainClickEntry.getIntValue() != 0) RenderUtils.renderNameTag(context, remainClickEntry.getKey().position(), Component.literal("§c" + remainClickEntry.getIntValue()));
         }
     }
 
     private void onTick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !ConfigManager.f7ArrowAlignSolver.getValue()) return;
+        if (mc.player == null || mc.level == null || !ConfigManager.f7ArrowAlignSolver.getValue()) {
+            resetPuzzle();
+            return;
+        }
         if (solveAfterTick > 0) {
             solveAfterTick--;
             if(solveAfterTick == 0) {
