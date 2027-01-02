@@ -118,11 +118,26 @@ public class DungeonMiscMessageListener extends AbstractListener implements IDun
         }
     }
 
+    private boolean trackKeys() {
+        return ConfigManager.dungeonKeyRender.getValue() || ConfigManager.dungeonKeyNotification.getValue();
+    }
+
+    private void clearKeys() {
+        armorStandDungeonKey.clear();
+        currentArmorStandDungeonKey = null;
+    }
+
     private boolean onPacket(Packet<?> packet, PacketListener packetListener, PacketProcessor packetProcessor) {
-        if(packet instanceof ClientboundAddEntityPacket addEntityPacket) {
-            if (StatusManager.get().isInDungeon() && addEntityPacket.getType() == EntityTypes.ARMOR_STAND) {
-                delayTickExecutor.delayExec(() -> armorStandDungeonKey.enqueue(addEntityPacket.getId()), 2);
-            }
+        if (packet instanceof ClientboundAddEntityPacket addEntityPacket
+                && addEntityPacket.getType() == EntityTypes.ARMOR_STAND
+                && StatusManager.get().isInDungeon() && trackKeys()) {
+            ClientLevel level = mc.level;
+            int id = addEntityPacket.getId();
+            delayTickExecutor.delayExec(() -> {
+                if (level != null && level == mc.level && StatusManager.get().isInDungeon() && trackKeys()) {
+                    armorStandDungeonKey.enqueue(id);
+                }
+            }, 2);
         }
         if(packet instanceof ClientboundSystemChatPacket(Component content, boolean overlay)) {
             if (overlay && isRightClickedRagnarock) {
@@ -174,10 +189,6 @@ public class DungeonMiscMessageListener extends AbstractListener implements IDun
             dungeonStartTime = System.currentTimeMillis();
         }
 
-        if(!ToolList.getInstance().isEntityOnWorld(currentArmorStandDungeonKey)) {
-            currentArmorStandDungeonKey = null;
-        }
-
         int tempScore = Math.max(lastRecordMaxScore, DungeonScoreListener.getScore());
         if(tempScore != lastRecordMaxScore) {
             if(tempScore >= 270 && !send270Msg) {
@@ -198,6 +209,15 @@ public class DungeonMiscMessageListener extends AbstractListener implements IDun
             }
         }
         lastRecordMaxScore = tempScore;
+
+        if (!trackKeys()) {
+            clearKeys();
+            return;
+        }
+        if (!ToolList.getInstance().isEntityOnWorld(currentArmorStandDungeonKey)) {
+            currentArmorStandDungeonKey = null;
+        }
+        if (armorStandDungeonKey.isEmpty()) return;
 
         IntSet delayCheckAgain = new IntLinkedOpenHashSet();
         while(!armorStandDungeonKey.isEmpty()) {
@@ -235,6 +255,7 @@ public class DungeonMiscMessageListener extends AbstractListener implements IDun
     }
 
     private void onUnload(Minecraft mc, ClientLevel level) {
+        clearKeys();
         dungeonStartTime = -1;
         isCryptsEnough = false;
         lastRecordMaxScore = 0;
