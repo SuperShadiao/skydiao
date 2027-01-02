@@ -115,16 +115,25 @@ public class DungeonSecretWaypointListener extends AbstractListener {
 
     private void onTick(Minecraft mc) {
         if (mc.level == null || mc.player == null) return;
-        long now = System.currentTimeMillis();
-        recentClicks.long2ObjectEntrySet().removeIf(entry -> now - entry.getLongKey() > CLICK_TTL_MILLIS);
         DungeonMapScanListener.Snapshot snapshot = DungeonMapScanListener.getCurrent();
-        if (snapshot == null) {
+        if (snapshot != null && (ConfigManager.dungeonTipIfCleared.getValue()
+                || ConfigManager.dungeonTipIfAllSecretFound.getValue())) {
+            checkRoomCleared(snapshot);
+        } else {
+            lastRoomScope = null;
+        }
+        // 保留本局已经拿到的秘密，关闭时只丢弃进行中的判定和显示列表。
+        if (ConfigManager.dungeonSecretWaypoint.getValue() == 0) {
+            recentClicks.clear();
             nearTicks.clear();
             visibleSecrets = List.of();
             return;
         }
-        checkRoomCleared(snapshot);
-        if (snapshot.secrets().isEmpty()) {
+        if (!recentClicks.isEmpty()) {
+            long now = System.currentTimeMillis();
+            recentClicks.long2ObjectEntrySet().removeIf(entry -> now - entry.getLongKey() > CLICK_TTL_MILLIS);
+        }
+        if (snapshot == null || snapshot.secrets().isEmpty()) {
             nearTicks.clear();
             visibleSecrets = List.of();
             return;
@@ -247,7 +256,7 @@ public class DungeonSecretWaypointListener extends AbstractListener {
 
     /** 附近的掉落物实体消失（被捡起或移除）时，认为物品秘密已拿到。 */
     private void onEntityUnload(Entity entity, ClientLevel level) {
-        if (!(entity instanceof ItemEntity)) return;
+        if (!(entity instanceof ItemEntity) || ConfigManager.dungeonSecretWaypoint.getValue() == 0) return;
         // 玩家必须在秘密点 3 格内，才算“自己捡到了”；否则别处物品/区块卸载会误排除
         if (mc.player == null) return;
         DungeonMapScanListener.Snapshot snapshot = DungeonMapScanListener.getCurrent();
@@ -266,7 +275,8 @@ public class DungeonSecretWaypointListener extends AbstractListener {
 
     /** 记录右键的方块；拉杆/精华的判定都靠它。 */
     private boolean onIngameClick(CustomFabricEvents.ClickType clickType) {
-        if (clickType == CustomFabricEvents.ClickType.RIGHT && mc.hitResult instanceof BlockHitResult hit) {
+        if (clickType == CustomFabricEvents.ClickType.RIGHT && ConfigManager.dungeonSecretWaypoint.getValue() != 0
+                && mc.hitResult instanceof BlockHitResult hit) {
             recentClicks.put(System.currentTimeMillis(), hit.getBlockPos().immutable());
         }
         return false;

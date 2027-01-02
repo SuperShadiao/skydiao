@@ -340,6 +340,7 @@ public class DungeonMapScanListener extends AbstractListener {
      * 房间已经全清（秘密数和总数相等）时不再显示秘密点，但 Prince 不是秘密，仍然保留。
      */
     private List<Snapshot.SecretView> buildSecretViews(Identified room) {
+        if (ConfigManager.dungeonSecretWaypoint.getValue() == 0) return List.of();
         List<DungeonRoom.Secret> roomSecrets = room.match().room().secrets();
         if (roomSecrets.isEmpty()) return List.of();
         int[] progress = bestSecret(room.match().segments());
