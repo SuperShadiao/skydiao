@@ -543,6 +543,9 @@ public class ConfigManager {
     public static final BooleanConfigOption obsidianTheEndCheck = new BooleanConfigOption("obsidiantheendcheck", true).flagAsMacroFeature();
     public static final IntConfigOption obsidianCycleTicks = new IntConfigOption("obsidiancycleticks", 9).flagAsMacroFeature();
 
+    public static final BooleanConfigOption autoUseHealingWand = new BooleanConfigOption("autousehealingwand", false);
+    public static final IntConfigOption autoUseHealingWandHealthThreshold = new IntConfigOption("autousehealingwandhealththreshold", 80).setParent(autoUseHealingWand);
+
     public static final List<Map.Entry<String, List<ConfigOption<?>>>> categories = List.of(
             Map.entry("basic", List.of(language, cooltitle, customTitleText)),
             Map.entry("IRC设置", List.of(enablexsdccommandtip, enableircjointip, enableircafktip, enableircmacrochecktip, enableircheadicon)),
@@ -584,7 +587,7 @@ public class ConfigManager {
                     genshinImpactHeatColdRender, miningCommissionEntityESP, autoEvaluateFossils,
                     autoEvaluateFossilsAutoRestart, pinglessMining, miningAbilitiesAvaliableTitle, miningTabHUD, pickaxeAbilityHUD)),
             Map.entry("combat", List.of(
-                    slayerTogether,
+                    slayerTogether, autoUseHealingWand, autoUseHealingWandHealthThreshold,
                     isleVolcanoFinder, isleVolcanoFinderCataOnlyMode, isleDupServerTip,
                     endIslandDragonESPListener, endermanSlayerBeaconESP, endermanSlayerEyeESP,
                     blazeSlayerFirePillarESP, blazeSlayerShieldColorESP, slayerBossESP, wolfSlayerSolver, isleRescueMissionTracker

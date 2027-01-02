@@ -57,10 +57,16 @@ public class AutoUseItemListener extends AbstractListener {
     }
 
     public void startUseItem(String skyblockItemId) {
-        if(progressTick <= 0) {
-            this.skyblockItemId = skyblockItemId;
-            progressTick = 5;
+        tryStartUseItem(skyblockItemId);
+    }
+
+    public boolean tryStartUseItem(String skyblockItemId) {
+        if (progressTick > 0) {
+            return false;
         }
+        this.skyblockItemId = skyblockItemId;
+        progressTick = 5;
+        return true;
     }
 
     private boolean isCorrectItem(ItemStack itemStack) {
