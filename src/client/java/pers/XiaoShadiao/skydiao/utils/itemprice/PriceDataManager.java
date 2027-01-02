@@ -6,6 +6,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import net.fabricmc.loader.api.FabricLoader;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
+import pers.XiaoShadiao.skydiao.utils.RefreshTask;
 import pers.XiaoShadiao.skydiao.utils.FetchFailureNotifier;
 
 import java.net.URI;
@@ -21,8 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -78,7 +80,7 @@ public final class PriceDataManager {
     private static volatile Map<String, Double> npcSellPrices = Map.of();
     private static volatile long npcSellUpdatedAt;
 
-    private static ScheduledExecutorService executor;
+    private static ExecutorService executor;
 
     private PriceDataManager() {
     }
@@ -102,22 +104,35 @@ public final class PriceDataManager {
     public static synchronized void init() {
         if (executor != null) return;
 
-        executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "skydiao-price-data");
             thread.setDaemon(true);
             return thread;
         });
 
-        executor.execute(() -> runSafely(PriceDataManager::refreshAll));
-        executor.scheduleWithFixedDelay(
-                () -> runSafely(PriceDataManager::refreshBazaar),
-                BAZAAR_INTERVAL_MS, BAZAAR_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        executor.scheduleWithFixedDelay(
-                () -> runSafely(PriceDataManager::refreshAuctions),
-                AUCTION_INTERVAL_MS, AUCTION_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        executor.scheduleWithFixedDelay(
-                () -> runSafely(PriceDataManager::refreshNpcSellPrices),
-                NPC_SELL_INTERVAL_MS, NPC_SELL_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        boolean reiInstalled = FabricLoader.getInstance().isModLoaded("roughlyenoughitems");
+        java.util.function.BooleanSupplier needsMarket = () -> ConfigManager.itemPriceTooltip.getValue()
+                || ConfigManager.auctionBazaarSearch.getValue() || ConfigManager.dungeonChestProfit.getValue()
+                || ConfigManager.dungeonCroesusHelper.getValue() || ConfigManager.corpseProfitTracker.getValue()
+                || ConfigManager.rareDropDetector.getValue() || (reiInstalled && ConfigManager.reiWiki.getValue());
+        RefreshTask.register(executor, needsMarket, () -> {
+            runSafely(PriceDataManager::refreshBazaar);
+            return BAZAAR_INTERVAL_MS;
+        });
+        RefreshTask.register(executor, needsMarket, () -> {
+            runSafely(PriceDataManager::refreshLowestBins);
+            return AUCTION_INTERVAL_MS;
+        });
+        // 搜索也用历史均价判断拍卖行物品。NPC 回收价仅用于物品提示。
+        RefreshTask.register(executor, () -> ConfigManager.itemPriceTooltip.getValue()
+                || ConfigManager.auctionBazaarSearch.getValue(), () -> {
+            runSafely(PriceDataManager::refreshAverages);
+            return AUCTION_INTERVAL_MS;
+        });
+        RefreshTask.register(executor, ConfigManager.itemPriceTooltip::getValue, () -> {
+            runSafely(PriceDataManager::refreshNpcSellPrices);
+            return NPC_SELL_INTERVAL_MS;
+        });
     }
 
     // ------------------------------------------------------------------
@@ -269,12 +284,6 @@ public final class PriceDataManager {
     // 刷新
     // ------------------------------------------------------------------
 
-    private static void refreshAll() {
-        refreshBazaar();
-        refreshAuctions();
-        refreshNpcSellPrices();
-    }
-
     private static void refreshBazaar() {
         JsonObject root = getJson(BAZAAR_URL);
         if (root == null) return;
@@ -321,9 +330,7 @@ public final class PriceDataManager {
         }
     }
 
-    private static void refreshAuctions() {
-        refreshLowestBins();
-
+    private static void refreshAverages() {
         Map<String, Double> oneDay = fetchPriceMap(AVERAGE_1D_URL, "items");
         Map<String, Double> threeDay = fetchPriceMap(AVERAGE_3D_URL, "items");
 

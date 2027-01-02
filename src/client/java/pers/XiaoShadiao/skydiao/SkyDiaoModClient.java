@@ -2,6 +2,7 @@ package pers.XiaoShadiao.skydiao;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.hypixel.modapi.HypixelModAPI;
 import net.hypixel.modapi.fabric.FabricModAPI;
@@ -13,6 +14,7 @@ import net.hypixel.modapi.packet.impl.clientbound.ClientboundPlayerInfoPacket;
 import net.hypixel.modapi.packet.impl.clientbound.event.ClientboundLocationPacket;
 import net.minecraft.client.User;
 import pers.XiaoShadiao.skydiao.commands.CommandManager;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.customsounds.CustomSounds;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.fabriccustomevent.CustomFabricEvents;
@@ -30,6 +32,7 @@ import pers.XiaoShadiao.skydiao.utils.i18n.CrowdinI18nManager;
 import pers.XiaoShadiao.skydiao.utils.itemprice.NetworthDataManager;
 import pers.XiaoShadiao.skydiao.utils.itemprice.PriceDataManager;
 import pers.XiaoShadiao.skydiao.utils.museum.MuseumDataManager;
+import pers.XiaoShadiao.skydiao.utils.neu.NeuItemRepository;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.MinecraftLogin;
 import pers.XiaoShadiao.skydiao.utils.mircosoftaccount.XSDSafeSession;
 import pers.XiaoShadiao.skydiao.utils.nodegraphexecutor.NodeGraphManager;
@@ -55,6 +58,19 @@ public class SkyDiaoModClient implements ClientModInitializer {
 
     public static String getCurrentNewVersion() {
         return currentNewVersion;
+    }
+
+    private boolean neuPrefetched;
+
+    // 共享物品库仅预热一次。REI 和手动更新指令仍可独立刷新。
+    private void prefetchNeuItems() {
+        if (neuPrefetched || !ToolList.isInSkyblock()) return;
+        if (!ConfigManager.corpseProfitTracker.getValue() && !ConfigManager.rareDropDetector.getValue()
+                && !ConfigManager.auctionBazaarSearch.getValue() && !ConfigManager.quickNav.getValue()
+                && !ConfigManager.gardenPlots.getValue() && !ConfigManager.dungeonChestProfit.getValue()
+                && !ConfigManager.dungeonCroesusHelper.getValue() && !ConfigManager.itemPriceTooltip.getValue()) return;
+        neuPrefetched = true;
+        if (!NeuItemRepository.INSTANCE.isLoaded()) NeuItemRepository.INSTANCE.refreshAsync(false);
     }
 
     @Override
@@ -87,6 +103,7 @@ public class SkyDiaoModClient implements ClientModInitializer {
         MuseumDataManager.init();
         NetworthDataManager.init();
         AccessoryCatalog.init();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> prefetchNeuItems());
         CustomSounds.initialize();
         if (FabricLoader.getInstance().isModLoaded("roughlyenoughitems")) {
             pers.XiaoShadiao.skydiao.compat.rei.SkydiaoReiPlugin.bootstrap();
