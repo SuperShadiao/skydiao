@@ -68,26 +68,17 @@ public class E2AMappingListener extends AbstractListener {
                     armorStands.add(armorStand);
                 }
             }
-            // 为每个非盔甲架实体找到最近的盔甲架
+            // 没有新候选时，现有映射已由 selfCleaningAndUpdate 维护。
+            if (armorStands.isEmpty() && armorStandsForBoss.isEmpty() && armorStandsForBossType.isEmpty()) return;
+            // 只有生物能建立映射；掉落物和弹射物无需逐个匹配盔甲架。
             for (Entity entity : mc.level.entitiesForRendering()) {
 
-                MobInfo info = null;
-                // 跳过盔甲架本身
+                if (!(entity instanceof LivingEntity livingEntity) || entity instanceof ArmorStand || entity == mc.player) continue;
+                MobInfo info;
                 infoLabel: {
-                    if (entity instanceof ArmorStand || entity == mc.player) {
-                        continue;
-                    }
-
-                    // 跳过已经是映射中的实体
-                    if (entity instanceof LivingEntity livingEntity) {
-                        info = getMobInfo(livingEntity);
-                        if (info != null) {
-                            break infoLabel;
-                        }
-                        if (Double.isInfinite(livingEntity.getMaxHealth())) {
-                            continue;
-                        }
-                    }
+                    info = getMobInfo(livingEntity);
+                    if (info != null) break infoLabel;
+                    if (armorStands.isEmpty() || Double.isInfinite(livingEntity.getMaxHealth())) continue;
 
                     // 查找距离0.5内最近的未绑定盔甲架
                     ArmorStand closestArmorStand = null;
@@ -104,7 +95,7 @@ public class E2AMappingListener extends AbstractListener {
                     }
 
                     // 如果找到了符合条件的盔甲架，建立绑定
-                    if (closestArmorStand != null && entity instanceof LivingEntity livingEntity) {
+                    if (closestArmorStand != null) {
                         if(livingEntity.getHealth() < 2E9 || Float.isFinite(livingEntity.getMaxHealth()) || livingEntity.isInvisible()) {
                             info = e2aMapping.addMapping(livingEntity, closestArmorStand);
                             armorStands.remove(closestArmorStand);
