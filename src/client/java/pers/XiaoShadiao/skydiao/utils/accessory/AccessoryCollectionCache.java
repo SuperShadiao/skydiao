@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.utils.PlayerProfileStore;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 
@@ -61,15 +62,16 @@ public final class AccessoryCollectionCache implements PlayerProfileStore.Profil
 
     @Override
     public void reloadForProfile(boolean migrateUnknownData) {
-        Map<Integer, Set<String>> previousPages = migrateUnknownData ? copyPages() : Map.of();
+        Map<Integer, Set<String>> previousPages =
+                migrateUnknownData && ConfigManager.accessoryTooltip.getValue() ? copyPages() : Map.of();
 
         pages.clear();
         loaded = false;
         loadedFile = currentFile();
         dirty = false;
-        ensureLoaded();
 
         if (!previousPages.isEmpty()) {
+            ensureLoaded();
             previousPages.forEach((page, ids) ->
                     pages.computeIfAbsent(page, k -> new HashSet<>()).addAll(ids));
             dirty = true;
@@ -80,7 +82,6 @@ public final class AccessoryCollectionCache implements PlayerProfileStore.Profil
      * 每 tick 调用：如果当前打开的是 Accessory Bag 页，就把该页的配件记录下来。
      */
     public void captureCurrentScreen() {
-        ensureLoaded();
         Screen screen = ToolList.mc.gui.screen();
         if (!(screen instanceof AbstractContainerScreen<?> container)) {
             return;
@@ -95,6 +96,7 @@ public final class AccessoryCollectionCache implements PlayerProfileStore.Profil
             return;
         }
 
+        ensureLoaded();
         int page = 1;
         if (matcher.group(1) != null) {
             page = parseInt(matcher.group(1), 1);

@@ -17,6 +17,8 @@ import pers.XiaoShadiao.skydiao.utils.screen.EquipmentSlotWidget;
  */
 public class EquipmentDisplayListener extends AbstractListener {
 
+    private boolean collecting;
+
     @Override
     public String getListenerName() {
         return "EquipmentDisplay";
@@ -26,9 +28,15 @@ public class EquipmentDisplayListener extends AbstractListener {
     public void registerListeners() {
         ScreenEvents.AFTER_INIT.register(this::onScreenInit);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (ToolList.isInSkyblock()) {
-                EquipmentCache.INSTANCE.captureCurrentScreen();
+            if (!ConfigManager.equipmentDisplay.getValue() || !ToolList.isInSkyblock()) {
+                if (collecting) {
+                    EquipmentCache.INSTANCE.resetScreen();
+                    collecting = false;
+                }
+                return;
             }
+            collecting = true;
+            EquipmentCache.INSTANCE.captureCurrentScreen();
         });
     }
 

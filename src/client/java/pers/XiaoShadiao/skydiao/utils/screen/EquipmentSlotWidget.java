@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.mixin.client.MixinAbstractContainerScreenPosGetter;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.equipment.EquipmentCache;
@@ -33,6 +34,7 @@ public class EquipmentSlotWidget extends AbstractWidget {
 
     @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        if (!ConfigManager.equipmentDisplay.getValue()) return;
         updateCoordinates();
 
         // 4 个槽位共用一块面板，只由第一个槽位绘制，避免重复画 4 次。
@@ -66,7 +68,7 @@ public class EquipmentSlotWidget extends AbstractWidget {
 
     @Override
     public void onClick(MouseButtonEvent click, boolean doubled) {
-        ToolList.sendChatMessage("/equipment");
+        if (ConfigManager.equipmentDisplay.getValue()) ToolList.sendChatMessage("/equipment");
     }
 
     /**

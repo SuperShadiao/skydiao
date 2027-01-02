@@ -16,6 +16,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import pers.XiaoShadiao.skydiao.config.ConfigManager;
 import pers.XiaoShadiao.skydiao.eventbuslistener.AbstractListener;
 import pers.XiaoShadiao.skydiao.utils.ToolList;
 import pers.XiaoShadiao.skydiao.utils.storage.ContainerPage;
@@ -682,6 +683,7 @@ public class ContainerStoragePreviewScreen
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (!ConfigManager.betterStorage.getValue()) return;
         if (realMenu != null) {
             String titleText = title.getString();
             if (activePage != null) {
